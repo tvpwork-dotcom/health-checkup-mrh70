@@ -120,7 +120,8 @@
       month = iso.slice(0, 7);
       draw(iso);
     });
-    list.push({ refresh: refresh, close: close });
+    list = list.filter(function (p) { return p.wrap.isConnected; }); // ทิ้งปฏิทินของหน้าที่วาดใหม่แล้ว
+    list.push({ wrap: wrap, refresh: refresh, close: close });
     refresh();
   }
 
