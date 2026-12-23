@@ -141,12 +141,12 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(!(await page.locator('#nav').textContent()).includes('Monitor สถานบริการ'), 'ลบแท็บ Monitor สถานบริการ แล้ว');
   const nums = async sel => (await page.locator(sel).allTextContents()).map(t => Number(t.replace(/[^\d]/g, '') || 0));
   const all = ds.units.filter(u => u.in_source);
-  const table = page.locator('#sec-perf table.heat'), dayWant = ds.dates.map((_, k) => sum(src.map(u => u.d[k])));
+  const table = page.locator('#sec-perf table.heat'), dayWant = ds.dates.map((_, k) => sum(src.map(u => u.d[k] - u.dc[k])));
   const foot = await nums('#sec-perf table.heat tfoot td');
   check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 1 && foot[0] === sum(dayWant) && foot.slice(1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
   check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody td.sumcol')) === sum(dayWant), 'ปฏิทิน: ครบทุกหน่วย คอลัมน์รวมบวกได้ยอดอำเภอ');
   const rows = await csvRows('tHeat');
-  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r.split('","').length === ds.dates.length + 2), 'ส่งออกปฏิทินครบทุกวันและมีแถวรวม');
+  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r === '"สถานะ","ลงทะเบียนจริง (หักยกเลิกแล้ว)"') && rows.some(r => r.split('","').length === ds.dates.length + 2), 'ส่งออกปฏิทินครบทุกวันและมีแถวรวม');
   // ตารางข้อมูลแยกรายวันใต้ปฏิทิน
   const logRows = () => page.locator('#sec-perf table.t tbody tr').count();
   const total = ds.dates.length * msr.length;
@@ -172,14 +172,15 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await page.locator('#sec-perf table.heat thead th.d').count()) === ds.dates.length, 'ช่วงวันที่ของตารางไม่กระทบปฏิทิน');
   await pick('tFrom', ds.dates[22]);
   check(await logRows() === msr.length, 'ตารางรายวัน: วันเริ่มเกินวันสิ้นสุด ระบบขยับวันสิ้นสุดตาม');
-  await page.click('#fbToggle'); await page.click('#resetBtn'); await page.click('#fbToggle');
+  await go('monitor'); await page.click('#resetBtn'); await go('perf');
   check(await logRows() === 25, 'คืนค่าเริ่มต้นตารางรายวัน');
-  check(await page.locator('.filterbar').isHidden(), 'แท็บปฏิทินย่อแถบตัวกรองไว้');
+  check(await page.locator('.filterbar').isHidden() && await page.locator('#fbToggle').count() === 0, 'แท็บปฏิทินซ่อนแถบตัวกรองกลาง');
+  await go('monitor'); await page.selectOption('#fStatus', 'cancelled'); await go('perf');
+  check((await nums('#sec-perf table.heat tfoot td'))[0] === sum(dayWant), 'ปฏิทินแสดงยอดจริงเสมอ แม้แท็บอื่นเลือกสถานะยกเลิก');
+  await go('monitor'); await page.click('#resetBtn'); await go('perf');
   await page.screenshot({ path: path.join(shots, 'perf.png') });
   await (await page.$('#sec-perf .card:nth-of-type(2)')).screenshot({ path: path.join(shots, 'perf-log.png') });
-  await page.click('#fbToggle');
-  check(await page.locator('.filterbar').isVisible() && await page.locator('#fStatus').isVisible(), 'กดปุ่มแสดงตัวกรองได้');
-  await page.click('#fbToggle');
+  
   await go('facility');
   check(await page.locator('#sec-facility table.heat').count() === 0, 'ย้ายปฏิทินออกจากแท็บหน่วยบริการแล้ว');
   await go('monitor');
@@ -217,7 +218,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await page.locator('.f-range').isHidden() && (await page.locator('#vMonth option').allTextContents()).join('|') === 'ธันวาคม 2569|พฤศจิกายน 2569', 'แท็บปฏิทินเลือกเดือน พ.ศ. แทนช่วงวันที่ เริ่มที่เดือนล่าสุด');
   for (const m of ['2026-11', '2026-12']) {
     await page.selectOption('#vMonth', m);
-    const days = served.dates.map((d, i) => d.startsWith(m) ? i : -1).filter(i => i >= 0), want = days.map(i => sum(src.map(u => u.d[i])));
+    const days = served.dates.map((d, i) => d.startsWith(m) ? i : -1).filter(i => i >= 0), want = days.map(i => sum(src.map(u => u.d[i] - u.dc[i])));
     const f = (await page.locator('#sec-perf table.heat tfoot td').allTextContents()).map(v => Number(v.replace(/[^\d]/g, '') || 0));
     check(f.length === days.length + 1 && f[0] === sum(want) && f.slice(1).join() === want.join(), 'เดือน ' + m + ': แสดงเฉพาะ ' + days.length + ' วันของเดือนนั้น ยอดรวมตรง');
   }

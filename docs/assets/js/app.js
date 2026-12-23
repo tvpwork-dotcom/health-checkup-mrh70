@@ -13,7 +13,7 @@
   ];
   var DS = null, MD = null, S = null, charts = {}, tables = {}, queue = [], sortState = {};
   var closed = {}, kpiLog = [];
-  var view = { scope: 'range', from: '', to: '', size: 25, pg: 1, filters: false, month: '', layout: 'p169', trend: 'daily', unit: '', type: '', state: '', search: '' };
+  var view = { scope: 'range', from: '', to: '', size: 25, pg: 1, month: '', layout: 'p169', trend: 'daily', unit: '', type: '', state: '', search: '' };
   var $ = function (id) { return document.getElementById(id); };
 
   // ------------------------------------------------------------ รูปแบบตัวเลข
@@ -306,19 +306,19 @@
 
   // ------------------------------------------------------------ Monitor ผลการดำเนินงาน (ปฏิทินรายวันเต็มแท็บ)
   function renderPerf() {
-    var m = month(), idx = monthDays(), f = { i0: idx[0], i1: idx[idx.length - 1], status: S.status, age: -1, gender: '' };
+    var m = month(), idx = monthDays(), f = { i0: idx[0], i1: idx[idx.length - 1], status: 'active', age: -1, gender: '' };
     var list = MD.units.map(function (u) { return { u: u, v: C.value(u, DS, f) }; })
       .sort(function (a, b) { return (b.v === null ? -1 : b.v) - (a.v === null ? -1 : a.v); });
     var d = heatData(list, idx), sum = C.metrics(MD.base, DS, f), label = monthText(m);
-    tables.tHeat = { title: 'ปฏิทินรายวัน ' + label, period: ['เดือน', label], cols: [T('หน่วยบริการ'), N('รวมทั้งเดือน')].concat(idx.map(function (i) { return N(D.dateShort(DS.dates[i])); })),
+    tables.tHeat = { title: 'ปฏิทินรายวัน ' + label, period: ['เดือน', label], measure: 'ลงทะเบียนจริง (หักยกเลิกแล้ว)', cols: [T('หน่วยบริการ'), N('รวมจริงทั้งเดือน')].concat(idx.map(function (i) { return N(D.dateShort(DS.dates[i])); })),
       rows: d.rows.map(function (r) { return [r.name, r.total].concat(r.values); }).concat([[d.label, d.total].concat(d.day)]) };
     var picker = '<span class="month-pick"><label for="vMonth">เดือน</label><select id="vMonth">' + months().slice().reverse().map(function (x) { return opt(x, monthText(x), x === m); }).join('') + '</select>' +
-      '<button type="button" class="source-btn fb-toggle" id="fbToggle" aria-expanded="' + view.filters + '"><i class="fa-solid fa-filter"></i> ' + (view.filters ? 'ซ่อนตัวกรอง' : 'แสดงตัวกรอง') + '</button></span>';
+      '</span>';
     // ตัวเลือกเดือนอยู่ซ้ายบนของการ์ด บรรทัดเดียวกับปุ่มส่งออก (ตำแหน่งเดียวกับหน้าจังหวัด)
     var bar = exportBar('tHeat', '').replace(/<b style="margin-right:auto">.*?<\/b>/, picker);
-    var sub = 'เดือน' + label + ' · แสดง' + measureText() + ' · ก่อนหักยกเลิก ' + n0(sum.total) + ' · จริง ' + n0(sum.active) + ' · ยกเลิก ' + n0(sum.cancelled) + ' คน';
+    var sub = 'เดือน' + label + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + n0(sum.active) + ' คน (ก่อนหักยกเลิก ' + n0(sum.total) + ' · ยกเลิก ' + n0(sum.cancelled) + ')';
     return '<div class="main-grid">' +
-      card('blue', 'col-12', 'ปฏิทินการลงทะเบียนรายวัน อำเภอแม่สะเรียง', sub, bar + heat(list, idx)) +
+      card('blue', 'col-12', 'ปฏิทินการลงทะเบียนจริงรายวัน อำเภอแม่สะเรียง', sub, bar + heat(list, idx)) +
       logCard() + '</div>';
   }
 
@@ -355,6 +355,7 @@
     tables.tLog.period = ['ช่วงวันที่ของตาราง', full ? full.period : period + (view.scope === 'page' ? ' (หน้า ' + view.pg + ' จาก ' + pages + ')' : '')];
     var scope = '<span class="month-pick"><label for="vScope">ข้อมูลที่ส่งออก</label><select id="vScope">' + SCOPES.map(function (x) { return opt(x[0], x[1], view.scope === x[0]); }).join('') + '</select></span>';
     body = body.replace(/<b style="margin-right:auto">.*?<\/b>/, scope);
+    tables.tLog.measure = 'ครบ 3 ยอด';
     tables.tLog.skipAll = true; // แท็บข้อมูลและคุณภาพส่งออกชุดเดียวกันอยู่แล้ว
     var days = DS.dates.map(function (d) { return opt(d, D.dateFull(d), false); });
     var pick = function (id, label, k) { return '<select id="' + id + '" aria-label="' + label + '">' + days.map(function (o, i) { return i === k ? o.replace('<option ', '<option selected ') : o; }).join('') + '</select>'; };
@@ -610,7 +611,7 @@
   function heatData(list, idx) {
     var add = function (a) { return a.length ? C.sum(a) : null; };
     var rows = list.map(function (x) {
-      var d = D.daily(x.u, S.status);
+      var d = D.daily(x.u, 'active');
       return { name: x.u.name, values: idx.map(function (i) { return d ? d[i] : null; }), total: d ? C.sum(idx.map(function (i) { return d[i]; })) : null };
     });
     var has = rows.filter(function (r) { return r.total !== null; });
@@ -624,7 +625,7 @@
   function heat(list, idx) {
     var h = heatData(list, idx);
     var weekend = function (i) { var w = new Date(DS.dates[i] + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? ' we' : ''; };
-    var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">รวม<small class="th-my">ทั้งเดือน</small></th>' + idx.map(function (i) { return '<th class="d' + weekend(i) + '" title="' + esc(D.dateFull(DS.dates[i])) + '">' + Number(DS.dates[i].slice(8)) + '<small class="th-my">' + esc(D.dateAxis(DS.dates[i]).replace(/^\d+ /, '')) + (DS.dates[i] === DS.partial_date ? ' *' : '') + '</small></th>'; }).join('') + '</tr>';
+    var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">รวมจริง<small class="th-my">ทั้งเดือน</small></th>' + idx.map(function (i) { return '<th class="d' + weekend(i) + '" title="' + esc(D.dateFull(DS.dates[i])) + '">' + Number(DS.dates[i].slice(8)) + '<small class="th-my">' + esc(D.dateAxis(DS.dates[i]).replace(/^\d+ /, '')) + (DS.dates[i] === DS.partial_date ? ' *' : '') + '</small></th>'; }).join('') + '</tr>';
     var body = h.rows.map(function (r) {
       return '<tr><th class="name">' + esc(r.name) + '</th><td class="sumcol">' + (r.total === null ? 'N/A' : n0(r.total)) + '</td>' + idx.map(function (i, k) {
         var v = r.values[k];
@@ -636,7 +637,7 @@
       var v = h.day[k];
       return '<td title="' + esc(h.label + ' · ' + D.dateFull(DS.dates[i]) + (v === null ? ' · ไม่มีข้อมูล' : ' · ' + n0(v) + ' คน')) + '">' + (v === null ? '–' : n0(v)) + '</td>';
     }).join('') + '</tr>';
-    var legend = '<div class="heat-legend"><span class="lg-title">จำนวนคนต่อวัน</span><span><i class="l0"></i>0</span>' + HEAT_BINS.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
+    var legend = '<div class="heat-legend"><span class="lg-title">ลงทะเบียนจริงต่อวัน (คน)</span><span><i class="l0"></i>0</span>' + HEAT_BINS.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
     var partial = idx.some(function (i) { return DS.dates[i] === DS.partial_date; });
     return legend + '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div><p class="method">หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * วันที่ยังไม่จบวัน' : '') + ' · แสดงเฉพาะวันที่มีข้อมูลในเดือนที่เลือก</p>';
   }
@@ -699,8 +700,8 @@
 
   // ------------------------------------------------------------ ส่งออก
   function save(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
-  function meta(period) {
-    return [['Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง'], period || ['ช่วงวันที่', rangeText()], ['สถานะ', measureText()], ['ฐานเปรียบเทียบ', 'อำเภอแม่สะเรียง'],
+  function meta(period, measure) {
+    return [['Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง'], period || ['ช่วงวันที่', rangeText()], ['สถานะ', measure || measureText()], ['ฐานเปรียบเทียบ', 'อำเภอแม่สะเรียง'],
       ['แหล่งข้อมูล', C.SOURCE_URL], ['ดึงข้อมูลเมื่อ', D.dateTimeFull(DS.fetched_at)], ['พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'], []];
   }
   function cells(t) {
@@ -715,7 +716,7 @@
       var base = s.name.replace(/[\\\/\?\*\[\]:]/g, ' '), name = base.slice(0, 31), n = 1;
       while (used[name.toLowerCase()]) name = base.slice(0, 27) + ' (' + (++n) + ')';
       used[name.toLowerCase()] = true;
-      var ws = window.XLSX.utils.aoa_to_sheet(meta(s.period).concat(s.rows));
+      var ws = window.XLSX.utils.aoa_to_sheet(meta(s.period, s.measure).concat(s.rows));
       ws['!cols'] = (s.rows[0] || []).map(function (h, i) { return { wch: i < 2 ? 34 : 18 }; });
       window.XLSX.utils.book_append_sheet(wb, ws, name);
     });
@@ -728,7 +729,7 @@
     view.type = view.state = view.search = ''; view.trend = 'daily';
     TABS.forEach(function (t) {
       tables = {}; queue = []; kpiLog = []; current = t[0]; RENDER[t[0]]();
-      Object.keys(tables).forEach(function (id) { if (!seen[id] && !tables[id].skipAll) { seen[id] = 1; sheets.push({ name: tables[id].title, period: tables[id].period, rows: cells(tables[id]) }); } });
+      Object.keys(tables).forEach(function (id) { if (!seen[id] && !tables[id].skipAll) { seen[id] = 1; sheets.push({ name: tables[id].title, period: tables[id].period, measure: tables[id].measure, rows: cells(tables[id]) }); } });
     });
     tables = keepTables; queue = keepQueue; current = keepHash; Object.assign(view, keepView);
     writeBook(sheets, 'health-checkup-2570-maesariang.xlsx');
@@ -736,8 +737,8 @@
   function exportTable(kind, id) {
     var t = tables[id]; if (!t) return;
     var rows = cells(t), name = 'maesariang-' + id;
-    if (kind === 'xlsx') writeBook([{ name: t.title, period: t.period, rows: rows }], name + '.xlsx');
-    else if (kind === 'csv') save(URL.createObjectURL(new Blob(['\ufeff' + meta(t.period).concat(rows).map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' })), name + '.csv');
+    if (kind === 'xlsx') writeBook([{ name: t.title, period: t.period, measure: t.measure, rows: rows }], name + '.xlsx');
+    else if (kind === 'csv') save(URL.createObjectURL(new Blob(['\ufeff' + meta(t.period, t.measure).concat(rows).map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' })), name + '.csv');
     else if (navigator.clipboard) navigator.clipboard.writeText(rows.map(function (r) { return r.join('\t'); }).join('\n')).then(function () { $('dataState').textContent = 'คัดลอกตารางแล้ว'; });
   }
 
@@ -753,9 +754,8 @@
     queue.forEach(function (q) { drawChart(q.id, q.cfg); });
     if (window.HCDatePicker) { window.HCDatePicker.attach('tFrom'); window.HCDatePicker.attach('tTo'); }
     $('nav').innerHTML = TABS.map(function (t) { return '<a class="nav-btn' + (t[0] === current ? ' active' : '') + '" href="#' + t[0] + '"' + (t[0] === current ? ' aria-current="page"' : '') + '><i class="fa-solid ' + t[2] + '"></i> ' + esc(t[1]) + '</a>'; }).join('');
-    document.querySelector('.f-range').hidden = current === 'perf'; // แท็บปฏิทินใช้ตัวเลือกเดือนแทนช่วงวันที่
-    // แท็บปฏิทินย่อแถบตัวกรองไว้ให้ปฏิทินขึ้นเต็มหน้า แต่ยังแสดงเมื่อมีตัวกรองสถานะใช้อยู่
-    document.querySelector('.filterbar').hidden = current === 'perf' && !view.filters && S.status === 'total';
+    // แท็บปฏิทินมีตัวเลือกเดือนและช่วงวันที่ของตัวเอง และแสดงยอดจริงเสมอ จึงซ่อนแถบตัวกรองกลาง
+    document.querySelector('.filterbar').hidden = current === 'perf';
     header();
     window.scrollTo(0, y);
   }
@@ -838,9 +838,6 @@
       view.search = ev.target.value;
       clearTimeout(timer);
       timer = setTimeout(function () { render(); var s = $('vSearch'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 350);
-    });
-    content.addEventListener('click', function (ev) {
-      if (ev.target.closest('#fbToggle')) { view.filters = !view.filters; render(); }
     });
     content.addEventListener('change', function (ev) {
       var id = ev.target.id, val = ev.target.value;
