@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const LIB = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'xlsx.full': 'xlsx/dist/xlsx.full.min.js' };
+const LIB = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'html2canvas': 'html2canvas/dist/html2canvas.min.js', 'jspdf': 'jspdf/dist/jspdf.umd.min.js', 'xlsx.full': 'xlsx/dist/xlsx.full.min.js' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 let pass = 0, fail = 0;
 const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่าน  ' : 'ไม่ผ่าน ') + name); };
@@ -29,7 +29,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of 500/.test(m.text()) && errors.push(m.text()));
   const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
   await page.goto(base); await page.waitForSelector('.kpi-value');
-  const tabs = ['monitor', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
+  const tabs = ['monitor', 'onepage', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
   const go = async t => { await page.evaluate(t => { location.hash = t; }, t); await page.waitForSelector('#sec-' + t); await page.waitForTimeout(200); };
   for (const t of tabs) {
     await go(t);
@@ -74,6 +74,26 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const XLSX = require('xlsx'); const wb = XLSX.readFile(await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวด'));
   check(['เทียบค่าเฉลี่ย', 'หน่วยบริการ อ.แม่สะเรียง', 'ข้อมูลรายวัน'].every(n => wb.SheetNames.includes(n)), 'Excel มีชีตครบ (' + wb.SheetNames.length + ' ชีต)');
   check(XLSX.utils.sheet_to_json(wb.Sheets['หน่วยบริการ อ.แม่สะเรียง'], { header: 1 }).some(r => r[2] === '06859'), 'HCODE เก็บเลข 0 นำหน้าใน Excel');
+  await go('onepage');
+  const fits = () => page.evaluate(() => Array.from(document.querySelectorAll('#onepage, #onepage .op-card')).filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => e.id || e.querySelector('h4').textContent));
+  for (const [layout, label] of [['p169', '16:9'], ['a4l', 'A4 แนวนอน'], ['a4p', 'A4 แนวตั้ง']]) {
+    await page.selectOption('#vLayout', layout); await page.waitForTimeout(300);
+    const over = await fits();
+    check(over.length === 0, 'One Page ' + label + ' เนื้อหาไม่ล้นกรอบ ' + over.join(', '));
+    await (await page.$('#onepage')).screenshot({ path: path.join(shots, 'onepage-' + layout + '.png') });
+  }
+  await page.selectOption('#vLayout', 'p169');
+  const credit = 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง';
+  for (const sel of ['.developer-credit-header', '.footer', '#onepage .op-f']) {
+    const txt = await page.textContent(sel);
+    check(txt.includes(credit) && !txt.includes('กลุ่มงานดิจิทัล'), 'ข้อความผู้พัฒนา ' + sel);
+  }
+  const png = fs.readFileSync(await dl('[data-op="hd"]', 'One Page PNG Full HD'));
+  check(png.readUInt32BE(16) === 1920 && png.readUInt32BE(20) === 1080, 'PNG ขนาด 1920×1080');
+  const k4 = fs.readFileSync(await dl('[data-op="4k"]', 'One Page PNG 4K'));
+  check(k4.readUInt32BE(16) === 3840 && k4.readUInt32BE(20) === 2160, 'PNG ขนาด 3840×2160');
+  await dl('[data-op="pdf"]', 'One Page PDF');
+  await dl('[data-op="xlsx"]', 'One Page Excel');
   await page.setViewportSize({ width: 390, height: 800 });
   for (const t of tabs) { await go(t); check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'มือถือไม่ล้นแนวนอน ' + t); }
   await go('monitor'); await page.screenshot({ path: path.join(shots, 'mobile.png') });

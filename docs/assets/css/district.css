@@ -19,3 +19,14 @@ table.heat td{min-width:26px;height:24px;text-align:center;border:0;padding:0 2p
 .def-list{margin:0;padding-left:20px;font-size:.88rem;line-height:1.7}
 .method{font-size:.82rem;color:var(--text-muted);margin:8px 2px 0}
 .table-wrap:has(table.matrix){max-height:none}
+/* One Page */
+.onepage .op-kpis{grid-template-columns:repeat(6,1fr)}
+.onepage .op-kpis .kpi-unit{font-size:.7rem;line-height:1.35}
+.onepage .kpi-value small{font-size:.85rem}
+.onepage.a4p .op-kpis{grid-template-columns:repeat(3,1fr)}
+.op-card ul{line-height:1.6}
+table.op-table{width:100%;border-collapse:collapse;font-size:.73rem;line-height:1.3}
+table.op-table th,table.op-table td{position:static;padding:1.5px 6px;border:0;border-bottom:1px solid #EEF2F7;text-align:right;white-space:nowrap;background:none}
+table.op-table th{font-size:.7rem;color:var(--text-muted)}
+table.op-table th:first-child,table.op-table td:first-child{text-align:left}
+table.op-table .base-col{background:#EFF6FF;font-weight:700}
