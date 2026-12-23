@@ -15,10 +15,11 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
-  let primaryDown = false, served = ds;
+  let primaryDown = false, served = ds, gate = null;
   await ctx.route(/^https:\/\//, route => {
     const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
     if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
+    if (u.includes('site-status-')) return gate === null ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }) : route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(gate) });
     if (u.includes('public-summary.json')) {
       if (primaryDown && u.includes('datamindsets')) return route.fulfill({ status: 500, body: '' });
       return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(served) });
@@ -26,7 +27,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     route.fulfill({ contentType: 'text/css', body: '' });
   });
   const page = await ctx.newPage(); const errors = [];
-  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of 500/.test(m.text()) && errors.push(m.text()));
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of (500|404)/.test(m.text()) && errors.push(m.text()));
   const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
   await page.goto(base); await page.waitForSelector('#sec-perf table.heat');
   const tabs = ['perf', 'monitor', 'onepage', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
@@ -228,6 +229,26 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await go('monitor');
   check(await page.locator('.f-range').isVisible(), 'แท็บอื่นยังเลือกช่วงวันที่ได้');
   served = ds;
+  // ปิดปรับปรุงเว็บ
+  gate = { open: false, message: 'ปรับปรุงถึง 18.00 น. <b>x</b>' };
+  await page.reload(); await page.waitForSelector('#sg');
+  const g = await page.textContent('#sg');
+  check(g.includes('ขออภัย เว็บไซต์อยู่ระหว่างปรับปรุง') && g.includes('ปรับปรุงถึง 18.00 น. <b>x</b>') && await page.locator('#sg b').count() === 0, 'ปิดเว็บ: แสดงหน้าปรับปรุงและข้อความจากผู้ดูแลเป็นตัวอักษรเท่านั้น');
+  check(await page.locator('.app').isHidden(), 'ปิดเว็บ: ซ่อน Dashboard');
+  check((await page.locator('#sg a.sg-admin').getAttribute('href')).startsWith('https://script.google.com/'), 'ปิดเว็บ: มีลิงก์เข้าหลังบ้าน');
+  check(g.includes('พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'), 'ปิดเว็บ: มีข้อความผู้พัฒนา');
+  await page.screenshot({ path: path.join(shots, 'maintenance.png') });
+  await page.setViewportSize({ width: 390, height: 800 });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2 && document.getElementById('sg').scrollWidth <= window.innerWidth + 2), 'ปิดเว็บ: มือถือไม่ล้นแนวนอน');
+  await page.screenshot({ path: path.join(shots, 'maintenance-mobile.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  gate = { open: true };
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
+  await page.waitForSelector('#sec-monitor, #sec-perf');
+  check(await page.locator('#sg').count() === 0 && await page.locator('.app').isVisible(), 'เปิดเว็บ: หน้าเดิมกลับมาเอง');
+  gate = null;
+  await page.reload(); await page.waitForSelector('#sec-monitor, #sec-perf');
+  check(await page.locator('.app').isVisible(), 'ไม่มีไฟล์สถานะ: เว็บเปิดตามปกติ');
   primaryDown = true;
   await page.click('#refreshBtn'); await page.waitForTimeout(800);
   check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');
