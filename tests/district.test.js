@@ -54,6 +54,22 @@ test('อันดับจังหวัดในเขตเรียงต�
   assert.strictEqual(p.length, 8);
   assert.strictEqual(sum(p.map(x => x.p.total)), ds.region.total);
 });
+test('รายวัน สัปดาห์ เดือน รวมแล้วเท่ากัน และหน่วยไม่มีข้อมูลเป็น null', () => {
+  const total = sum(msr.map(u => u.total));
+  for (const mode of ['day', 'week', 'month']) {
+    const x = D.unitPeriods(m, full, mode);
+    assert.strictEqual(x.total, total, mode);
+    assert.strictEqual(sum(x.sum), total, mode);
+    x.rows.filter(r => !r.u.in_source).forEach(r => { assert.strictEqual(r.total, null); assert.ok(r.values.every(v => v === null)); });
+  }
+});
+test('สัปดาห์เริ่มวันจันทร์ และช่วงไม่ครบถูกทำเครื่องหมาย', () => {
+  const w = D.periods(ds, full, 'week');
+  assert.strictEqual(sum(w.map(p => p.days)), ds.dates.length);
+  w.slice(1).forEach(p => assert.strictEqual(new Date(ds.dates[p.from] + 'T00:00:00Z').getUTCDay(), 1));
+  w.forEach(p => assert.strictEqual(p.partial, p.days < 7 || (!!ds.partial_date && ds.dates.indexOf(ds.partial_date) >= p.from && ds.dates.indexOf(ds.partial_date) <= p.to)));
+  assert.strictEqual(D.periods(ds, full, 'month')[0].partial, true);
+});
 test('สำเนาใน docs ตรงกับ shared', () => {
   const fs = require('fs'), path = require('path');
   for (const n of ['core.js', 'district.js']) {

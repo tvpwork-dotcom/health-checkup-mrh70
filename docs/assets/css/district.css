@@ -30,3 +30,21 @@ table.op-table th,table.op-table td{position:static;padding:1.5px 6px;border:0;b
 table.op-table th{font-size:.7rem;color:var(--text-muted)}
 table.op-table th:first-child,table.op-table td:first-child{text-align:left}
 table.op-table .base-col{background:#EFF6FF;font-weight:700}
+/* Monitor สถานบริการ */
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;background:#fff;padding:3px;gap:3px;margin-right:auto}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 18px;font-weight:600;font-size:.86rem;color:var(--text-muted);cursor:pointer}
+.seg button.on{background:linear-gradient(90deg,#2563EB,#0EA5E9);color:#fff}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+.ucard{border:1px solid var(--border);border-top:4px solid var(--uc);border-radius:var(--radius);padding:10px 12px;min-width:0}
+.ucard-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.ucard-h .linkish{font-weight:700;text-align:left}
+.ucard-n{font-size:.82rem;color:var(--text-muted);margin:4px 0}
+.ucard-n b{font-size:1.45rem;color:var(--uc);margin-right:4px}
+.ucard-n span{display:block;font-size:.76rem}
+.mini-box{position:relative;height:150px}
+.mini-empty{height:150px;display:grid;place-items:center;border-radius:8px;background:#F8FAFC;color:var(--text-muted);font-size:.84rem}
+.period-wrap{max-height:640px}
+table.t.period th.name,table.t.period td.name{position:sticky;left:0;background:#fff;z-index:2}
+table.t.period th.name{background:#EFF6FF;z-index:3}
+table.t.period tr.sum td{background:#ECFDF5;font-weight:700}
+table.t.period td.num{min-width:48px}

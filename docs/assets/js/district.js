@@ -87,6 +87,40 @@ var HCDistrict = (function () {
     return { count: t, share: t.map(function (x) { return C.pct(x, s); }) };
   }
 
+  /** ช่วงย่อยของช่วงที่เลือก: mode = day | week (จันทร์–อาทิตย์) | month; partial = ยังไม่ครบช่วงหรือมีวันที่ยังไม่จบ */
+  function periods(ds, f, mode) {
+    var out = [];
+    for (var i = f.i0; i <= f.i1; i++) {
+      var d = ds.dates[i];
+      var key = mode === 'month' ? d.slice(0, 7) : mode === 'week' ? C.addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)) : d;
+      var last = out[out.length - 1];
+      if (!last || last.key !== key) out.push(last = { key: key, from: i, to: i });
+      last.to = i;
+    }
+    out.forEach(function (p) {
+      var full = mode === 'week' ? 7 : mode === 'month' ? new Date(Date.UTC(Number(p.key.slice(0, 4)), Number(p.key.slice(5, 7)), 0)).getUTCDate() : 1;
+      p.days = p.to - p.from + 1;
+      p.partial = p.days < full || (!!ds.partial_date && ds.dates.indexOf(ds.partial_date) >= p.from && ds.dates.indexOf(ds.partial_date) <= p.to);
+      var a = ds.dates[p.from], b = ds.dates[p.to];
+      p.label = mode === 'month' ? C.thaiDate(a).replace(/^\d+ /, '') : mode === 'week' && a !== b ? Number(a.slice(8)) + (a.slice(0, 7) === b.slice(0, 7) ? '' : ' ' + C.thaiDate(a, true).replace(/^\d+ /, '')) + '–' + C.thaiDate(b, true) : C.thaiDate(a, true);
+    });
+    return out;
+  }
+  /** ยอดของหน่วยบริการแยกตามช่วงย่อย และยอดรวมอำเภอ; หน่วยที่ไม่มีข้อมูล = null ไม่ใช่ 0 */
+  function unitPeriods(m, f, mode) {
+    var list = periods(m.ds, f, mode);
+    var rows = m.units.map(function (u) {
+      var d = daily(u, f.status);
+      var values = list.map(function (p) { return d ? C.sum(d.slice(p.from, p.to + 1)) : null; });
+      var total = d ? C.sum(values) : null;
+      var daysWith = d ? d.slice(f.i0, f.i1 + 1).filter(function (v) { return v > 0; }).length : null;
+      return { u: u, values: values, total: total, avg: total === null ? null : total / (f.i1 - f.i0 + 1), daysWith: daysWith };
+    });
+    var has = rows.filter(function (r) { return r.total !== null; });
+    var sum = list.map(function (_, k) { return has.length ? C.sum(has.map(function (r) { return r.values[k]; })) : null; });
+    return { periods: list, rows: rows, sum: sum, total: has.length ? C.sum(sum) : null };
+  }
+
   /** ค่าเฉลี่ยต่อหน่วยบริการ และร้อยละหน่วยที่มีการลงทะเบียนใน 7 วันเต็มล่าสุด */
   function perUnit(list, ds, f) {
     var src = list.filter(function (u) { return u.in_source; });
@@ -176,7 +210,7 @@ var HCDistrict = (function () {
   return {
     NAME: NAME, REGION_DISTRICTS: REGION_DISTRICTS, STATE_LABEL: STATE_LABEL,
     model: model, scale: scale, week: week, lastClosed: lastClosed, daily: daily, isFull: isFull,
-    ageParts: ageParts, genderParts: genderParts, perUnit: perUnit,
+    periods: periods, unitPeriods: unitPeriods, ageParts: ageParts, genderParts: genderParts, perUnit: perUnit,
     indicators: indicators, facilities: facilities, districtRank: districtRank, provinceRank: provinceRank
   };
 })();

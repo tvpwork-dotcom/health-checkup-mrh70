@@ -29,7 +29,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of 500/.test(m.text()) && errors.push(m.text()));
   const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
   await page.goto(base); await page.waitForSelector('.kpi-value');
-  const tabs = ['monitor', 'onepage', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
+  const tabs = ['monitor', 'onepage', 'tracking', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
   const go = async t => { await page.evaluate(t => { location.hash = t; }, t); await page.waitForSelector('#sec-' + t); await page.waitForTimeout(200); };
   for (const t of tabs) {
     await go(t);
@@ -41,6 +41,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const sum = a => a.reduce((x, y) => x + y, 0);
   const fmt = v => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
   const kpi = async label => (await page.locator('.kpi', { hasText: label }).first().locator('.kpi-value').textContent()).trim();
+  const dl = async (sel, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); const p = path.join(shots, d.suggestedFilename()); await d.saveAs(p); check(fs.statSync(p).size > 100, name); return p; };
   await go('monitor');
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.total))), 'ยอดแม่สะเรียงตรงกับไฟล์ข้อมูล ' + sum(src.map(u => u.total)));
   await page.fill('#fStart', ds.dates[15]); await page.fill('#fEnd', ds.dates[21]); await page.dispatchEvent('#fEnd', 'change');
@@ -66,7 +67,6 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(true, 'ดูรายละเอียดหน่วยบริการ');
   await page.screenshot({ path: path.join(shots, 'facility-detail.png'), fullPage: true });
   await page.click('#resetBtn');
-  const dl = async (sel, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); const p = path.join(shots, d.suggestedFilename()); await d.saveAs(p); check(fs.statSync(p).size > 100, name); return p; };
   await dl('[data-x="xlsx:tFac"]', 'ส่งออก Excel ตาราง');
   const c = fs.readFileSync(await dl('[data-x="csv:tFac"]', 'ส่งออก CSV'));
   check(c[0] === 0xEF && c[1] === 0xBB && c[2] === 0xBF, 'CSV มี BOM');
@@ -74,6 +74,21 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const XLSX = require('xlsx'); const wb = XLSX.readFile(await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวด'));
   check(['เทียบค่าเฉลี่ย', 'หน่วยบริการ อ.แม่สะเรียง', 'ข้อมูลรายวัน'].every(n => wb.SheetNames.includes(n)), 'Excel มีชีตครบ (' + wb.SheetNames.length + ' ชีต)');
   check(XLSX.utils.sheet_to_json(wb.Sheets['หน่วยบริการ อ.แม่สะเรียง'], { header: 1 }).some(r => r[2] === '06859'), 'HCODE เก็บเลข 0 นำหน้าใน Excel');
+  await go('tracking');
+  for (const [mode, name] of [['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']]) {
+    await page.click('[data-freq="' + mode + '"]');
+    const sumRow = page.locator('#sec-tracking table.period tr.sum td');
+    check((await sumRow.nth(1).textContent()).trim() === fmt(sum(src.map(u => u.total))), 'Monitor ' + name + ' ยอดรวมตรง');
+    await page.screenshot({ path: path.join(shots, 'tracking-' + mode + '.png'), fullPage: true });
+  }
+  await page.click('[data-freq="day"]');
+  check(await page.locator('.ucard').count() === msr.length, 'การ์ดแยกหน่วยครบ ' + msr.length + ' แห่ง');
+  await page.selectOption('#vMu', '11205');
+  check(await page.locator('.ucard').count() === 1 && await kpi('ยอดในช่วงที่เลือก') === fmt(ds.units.find(u => u.code === '11205').total), 'เลือกหน่วยบริการเดียว');
+  await page.click('[data-range="14"]');
+  check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
+  await dl('[data-x="xlsx:tMon"]', 'ส่งออกตารางติดตาม');
+  await page.click('#resetBtn');
   await go('onepage');
   const fits = () => page.evaluate(() => Array.from(document.querySelectorAll('#onepage, #onepage .op-card')).filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => e.id || e.querySelector('h4').textContent));
   for (const [layout, label] of [['p169', '16:9'], ['a4l', 'A4 แนวนอน'], ['a4p', 'A4 แนวตั้ง']]) {
