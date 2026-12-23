@@ -1,0 +1,86 @@
+// เปิดหน้า Dashboard จริงด้วย Chromium ไล่ทุกแท็บ ตัวกรอง และการส่งออก (ไลบรารี CDN แทนด้วยไฟล์ใน node_modules)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..');
+const LIB = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'xlsx.full': 'xlsx/dist/xlsx.full.min.js' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+let pass = 0, fail = 0;
+const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่าน  ' : 'ไม่ผ่าน ') + name); };
+(async () => {
+  const srv = http.createServer((q, r) => {
+    let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+    fs.readFile(path.join(root, 'docs', p), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': (TYPES[path.extname(p)] || 'text/plain') + ';charset=utf-8' }); r.end(b); });
+  }).listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port + '/';
+  const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  let primaryDown = false;
+  await ctx.route(/^https:\/\//, route => {
+    const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
+    if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
+    if (u.includes('public-summary.json')) {
+      if (primaryDown && u.includes('datamindsets')) return route.fulfill({ status: 500, body: '' });
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ds) });
+    }
+    route.fulfill({ contentType: 'text/css', body: '' });
+  });
+  const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of 500/.test(m.text()) && errors.push(m.text()));
+  const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
+  await page.goto(base); await page.waitForSelector('.kpi-value');
+  const tabs = ['monitor', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
+  const go = async t => { await page.evaluate(t => { location.hash = t; }, t); await page.waitForSelector('#sec-' + t); await page.waitForTimeout(200); };
+  for (const t of tabs) {
+    await go(t);
+    check(!/undefined|NaN|\[object|Infinity/.test(await page.textContent('#content')), 'แท็บ ' + t + ' แสดงผลไม่มี undefined/NaN');
+    await page.screenshot({ path: path.join(shots, t + '.png'), fullPage: true });
+  }
+  const msr = ds.units.filter(u => u.district === 'แม่สะเรียง');
+  const src = msr.filter(u => u.in_source);
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const fmt = v => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const kpi = async label => (await page.locator('.kpi', { hasText: label }).first().locator('.kpi-value').textContent()).trim();
+  await go('monitor');
+  check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.total))), 'ยอดแม่สะเรียงตรงกับไฟล์ข้อมูล ' + sum(src.map(u => u.total)));
+  await page.fill('#fStart', ds.dates[15]); await page.fill('#fEnd', ds.dates[21]); await page.dispatchEvent('#fEnd', 'change');
+  check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => sum(u.d.slice(15, 22))))), 'กรองช่วงวันที่ 16–22 ได้ยอดตรง');
+  await go('demography');
+  check((await page.textContent('#content')).includes('ไม่มีข้อมูลอายุ'), 'ช่วงวันที่บางส่วนไม่แสดงอายุ/เพศ');
+  await page.click('#resetBtn'); await go('monitor');
+  await page.selectOption('#fStatus', 'cancelled');
+  check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.cancelled))), 'กรองสถานะยกเลิก');
+  for (const t of tabs) { await go(t); if (/undefined|NaN|Infinity/.test(await page.textContent('#content'))) check(false, 'สถานะยกเลิก แท็บ ' + t); }
+  await page.click('#resetBtn');
+  await page.fill('#fStart', ds.dates[0]); await page.fill('#fEnd', ds.dates[2]); await page.dispatchEvent('#fEnd', 'change');
+  for (const t of tabs) { await go(t); const txt = await page.textContent('#content'); check(!/undefined|NaN|Infinity/.test(txt), 'ช่วงที่ยอดเป็นศูนย์ แท็บ ' + t); }
+  await page.click('#resetBtn');
+  await go('facility');
+  check(await page.locator('#sec-facility table.t tbody tr').count() === msr.length, 'ตารางหน่วยบริการครบ ' + msr.length + ' แห่ง');
+  await page.selectOption('#vState', 'nodata');
+  check(await page.locator('#sec-facility table.t tbody tr').count() === msr.length - src.length, 'กรองหน่วยที่ไม่มีข้อมูล');
+  await page.selectOption('#vState', '');
+  await page.fill('#vSearch', '11205'); await page.waitForTimeout(600);
+  check(await page.locator('#sec-facility table.t tbody tr').count() === 1, 'ค้นหาด้วยรหัส');
+  await page.click('[data-unit="11205"]'); await page.waitForSelector('#cU1');
+  check(true, 'ดูรายละเอียดหน่วยบริการ');
+  await page.screenshot({ path: path.join(shots, 'facility-detail.png'), fullPage: true });
+  await page.click('#resetBtn');
+  const dl = async (sel, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); const p = path.join(shots, d.suggestedFilename()); await d.saveAs(p); check(fs.statSync(p).size > 100, name); return p; };
+  await dl('[data-x="xlsx:tFac"]', 'ส่งออก Excel ตาราง');
+  const c = fs.readFileSync(await dl('[data-x="csv:tFac"]', 'ส่งออก CSV'));
+  check(c[0] === 0xEF && c[1] === 0xBB && c[2] === 0xBF, 'CSV มี BOM');
+  await dl('[data-png="cF1"]', 'ส่งออกกราฟ PNG');
+  const XLSX = require('xlsx'); const wb = XLSX.readFile(await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวด'));
+  check(['เทียบค่าเฉลี่ย', 'หน่วยบริการ อ.แม่สะเรียง', 'ข้อมูลรายวัน'].every(n => wb.SheetNames.includes(n)), 'Excel มีชีตครบ (' + wb.SheetNames.length + ' ชีต)');
+  check(XLSX.utils.sheet_to_json(wb.Sheets['หน่วยบริการ อ.แม่สะเรียง'], { header: 1 }).some(r => r[2] === '06859'), 'HCODE เก็บเลข 0 นำหน้าใน Excel');
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const t of tabs) { await go(t); check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'มือถือไม่ล้นแนวนอน ' + t); }
+  await go('monitor'); await page.screenshot({ path: path.join(shots, 'mobile.png') });
+  primaryDown = true;
+  await page.click('#refreshBtn'); await page.waitForTimeout(800);
+  check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');
+  check(errors.length === 0, 'ไม่มี error ใน console ' + errors.slice(0, 5).join(' | '));
+  await browser.close(); srv.close();
+  console.log(`\nผ่าน ${pass} ไม่ผ่าน ${fail}`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

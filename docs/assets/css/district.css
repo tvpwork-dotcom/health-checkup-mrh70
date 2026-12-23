@@ -1,0 +1,21 @@
+/* ส่วนเพิ่มของหน้าอำเภอแม่สะเรียง (ธีมหลักอยู่ใน style.css) */
+.dfilter{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;padding:12px 16px}
+.dfilter .f-range{flex:1 1 340px;max-width:520px}.dfilter .field:not(.f-range):not(.f-reset){flex:0 1 240px}
+.f-reset .btn{height:40px}
+.tabbar .sub-row{border-top:0}
+.kpi-value small{font-size:.9rem;font-weight:700;color:var(--text-muted)}
+.kpi .vs{display:block;font-size:.76rem;color:var(--text-muted);margin-top:4px;line-height:1.45}
+.up,.down,.same{display:inline-block;font-weight:700;white-space:nowrap}
+.up{color:#047857}.down{color:#B91C1C}.same{color:#475569}
+.state{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.76rem;font-weight:700}
+.state-active{background:#D1FAE5;color:#047857}.state-quiet{background:#FEF3C7;color:#B45309}.state-zero{background:#FEE2E2;color:#B91C1C}.state-nodata{background:#F1F5F9;color:#475569}
+table.matrix th,table.matrix td{white-space:nowrap}
+table.matrix .base-col{background:#EFF6FF;font-weight:700}
+table.heat{border-collapse:separate;border-spacing:2px;font-size:.74rem;width:100%}
+table.heat th{position:static;background:none;border:0;padding:2px 3px;font-weight:600;color:var(--text-muted);text-align:center;cursor:default}
+table.heat th.name{text-align:left;white-space:nowrap;position:sticky;left:0;background:#fff;z-index:1;font-size:.78rem}
+table.heat td{min-width:26px;height:24px;text-align:center;border:0;padding:0 2px;border-radius:4px;font-variant-numeric:tabular-nums}
+.heat-wrap{overflow:auto;max-height:640px}
+.def-list{margin:0;padding-left:20px;font-size:.88rem;line-height:1.7}
+.method{font-size:.82rem;color:var(--text-muted);margin:8px 2px 0}
+.table-wrap:has(table.matrix){max-height:none}

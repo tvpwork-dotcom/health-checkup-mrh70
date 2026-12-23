@@ -1,0 +1,17 @@
+{
+  "name": "health-checkup-mrh70",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง",
+  "scripts": {
+    "sync": "node tools/sync-core.js",
+    "test": "node tools/sync-core.js && node --test tests/district.test.js",
+    "test:ui": "node tests/ui-test.js"
+  },
+  "devDependencies": {
+    "chart.js": "4.4.7",
+    "chartjs-plugin-datalabels": "2.2.0",
+    "playwright": "^1.63.0",
+    "xlsx": "0.18.5"
+  }
+}
