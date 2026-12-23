@@ -84,10 +84,55 @@
   function chart(id, cfg) {
     queue.push({ id: id, cfg: cfg });
     var h = cfg.height || (cfg.horizontal ? Math.max(260, cfg.labels.length * (cfg.stacked ? 28 : 15 * cfg.datasets.length + 12) + 70) : 300);
+    var box = '<div class="chart-box" style="height:' + h + 'px' + (cfg.minWidth ? ';min-width:' + cfg.minWidth + 'px' : '') + '"><canvas id="' + id + '" role="img" aria-label="กราฟ"></canvas></div>';
     return '<div class="tools no-print"><span class="card-sub">หน่วย: ' + esc(cfg.unit || 'คน') + '</span><button class="source-btn" data-png="' + id + '"><i class="fa-solid fa-image"></i> PNG</button></div>' +
-      '<div class="chart-box" style="height:' + h + 'px"><canvas id="' + id + '" role="img" aria-label="กราฟ"></canvas></div>';
+      (cfg.minWidth ? '<div class="scroll-x">' + box + '</div>' : box);
+  }
+  /** กราฟเดียว แบ่งแถวต่อหน่วยบริการ แกนวันที่ร่วมกัน ตัวเลขจึงไม่ซ้อนข้ามหน่วย */
+  function drawLanes(id, cfg) {
+    var el = $(id);
+    if (!el || !window.Chart) return;
+    var list = cfg.lanes.slice().reverse(); // Chart.js เรียงแกนซ้อนจากล่างขึ้นบน จึงกลับลำดับให้ยอดมากอยู่บน
+    var scales = { x: { offset: true, grid: { color: '#F1F5F9' }, ticks: { autoSkip: false, maxRotation: 60, font: { size: 11 } } } };
+    var sets = list.map(function (l, i) {
+      var max = Math.max.apply(null, l.values.map(function (v) { return v || 0; }).concat([1]));
+      scales['y' + i] = { type: 'linear', position: 'left', stack: 'lanes', stackWeight: 1, offset: true, min: 0, max: max * 1.6, ticks: { display: false }, grid: { display: false }, border: { display: false } };
+      return { label: l.name, data: l.values, yAxisID: 'y' + i, borderColor: l.color, backgroundColor: l.color + '33', pointBackgroundColor: l.color, fill: 'start', borderWidth: 2, pointRadius: function (c) { return c.raw > 0 ? 3.5 : 0; }, tension: 0, clip: false };
+    });
+    var names = {
+      id: 'laneNames',
+      afterDraw: function (chart) {
+        var g = chart.ctx, family = window.Chart.defaults.font.family;
+        g.save();
+        g.textBaseline = 'middle';
+        list.forEach(function (l, i) {
+          var s = chart.scales['y' + i], mid = (s.top + s.bottom) / 2;
+          g.strokeStyle = '#E2E8F0'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, s.bottom + 0.5); g.lineTo(chart.chartArea.right, s.bottom + 0.5); g.stroke();
+          g.fillStyle = l.color; g.fillRect(2, mid - 15, 4, 30);
+          g.fillStyle = '#0F172A'; g.font = '700 12px ' + family; g.fillText(l.name, 12, mid - 8);
+          g.fillStyle = '#64748B'; g.font = '11px ' + family; g.fillText(l.note, 12, mid + 9);
+        });
+        g.restore();
+      }
+    };
+    charts[id] = new window.Chart(el, {
+      type: 'line',
+      data: { labels: cfg.labels, datasets: sets },
+      plugins: [names],
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        scales: scales, layout: { padding: { left: 170, right: 14, top: 4 } },
+        interaction: { mode: 'nearest', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + num(c.raw) + ' คน'; } } },
+          datalabels: { anchor: 'end', align: 'top', offset: 3, color: '#0F172A', backgroundColor: '#fff', borderColor: function (c) { return c.dataset.borderColor; }, borderWidth: 1.5, borderRadius: 4, padding: { top: 1, bottom: 0, left: 3, right: 3 }, font: { size: 12, weight: '700' }, display: function (c) { return c.dataset.data[c.dataIndex] > 0; }, formatter: num }
+        }
+      }
+    });
   }
   function drawChart(id, cfg) {
+    if (cfg.lanes) return drawLanes(id, cfg);
     var el = $(id);
     if (!el || !window.Chart) return;
     var fmt = cfg.unit === '%' ? p1 : num;
@@ -329,6 +374,12 @@
     var stacked = one ? [{ label: one.u.name, data: one.values, color: colorOf[one.u.id] }]
       : rows.filter(function (r) { return r.total > 0; }).map(function (r) { return { label: r.u.name, data: r.values, color: colorOf[r.u.id] }; });
     h += card('blue', 'col-12', 'แนวโน้ม' + freqName + ': ' + scopeName, '', (stacked.length ? chart('cMon', { stacked: !one, height: 380, labels: labels, datasets: stacked }) : '<div class="state-box">ไม่มียอดในช่วงที่เลือก</div>') + (data.periods.some(function (p) { return p.partial; }) ? '<p class="method">* ช่วงที่ยังไม่ครบ หรือมีวันที่ยังไม่จบวัน จึงเทียบกับช่วงเต็มโดยตรงไม่ได้</p>' : ''));
+
+    var lanes = picked.map(function (r) {
+      return { name: r.u.name, values: r.values, color: colorOf[r.u.id], note: r.total === null ? 'ไม่มีข้อมูลในต้นทาง (N/A)' : 'รวม ' + n0(r.total) + ' คน' };
+    });
+    h += card('pink', 'col-12', 'แนวโน้ม' + freqName + ' แยกหน่วยบริการ ในกราฟเดียว', '', chart('cLanes', { lanes: lanes, labels: labels, height: Math.max(260, lanes.length * 72 + 60), minWidth: 190 + labels.length * 34 }) +
+      '<p class="method">ตัวเลขบนจุดคือจำนวนคนในแต่ละช่วง จุดที่ไม่มีตัวเลขคือ 0 · แต่ละแถวมีสเกลของหน่วยบริการนั้น จึงเทียบความสูงข้ามแถวไม่ได้</p>');
 
     var minis = picked.map(function (r) {
       var x = info[r.u.id];

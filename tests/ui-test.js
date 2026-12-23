@@ -82,8 +82,14 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     await page.screenshot({ path: path.join(shots, 'tracking-' + mode + '.png'), fullPage: true });
   }
   await page.click('[data-freq="day"]');
+  const lanes = () => page.evaluate(() => { const c = window.Chart.getChart(document.getElementById('cLanes')); return { sets: c.data.datasets.length, days: c.data.labels.length, total: c.data.datasets.reduce((a, d) => a + d.data.reduce((x, y) => x + (y || 0), 0), 0), heights: c.data.datasets.map(d => Math.round(c.scales[d.yAxisID].height)) }; });
+  const all = await lanes();
+  check(all.sets === msr.length && all.days === ds.dates.length && all.total === sum(src.map(u => u.total)), 'กราฟรวมแยกหน่วย: ครบ ' + msr.length + ' แถว ทุกวัน และยอดตรง');
+  check(all.heights.every(h => h > 45), 'กราฟรวมแยกหน่วย: ทุกแถวสูงพอให้อ่านตัวเลข');
+  await (await page.$('#cLanes')).screenshot({ path: path.join(shots, 'lanes.png') });
   check(await page.locator('.ucard').count() === msr.length, 'การ์ดแยกหน่วยครบ ' + msr.length + ' แห่ง');
   await page.selectOption('#vMu', '11205');
+  check((await lanes()).sets === 1, 'กราฟรวมแสดงเฉพาะหน่วยที่เลือก');
   check(await page.locator('.ucard').count() === 1 && await kpi('ยอดในช่วงที่เลือก') === fmt(ds.units.find(u => u.code === '11205').total), 'เลือกหน่วยบริการเดียว');
   await page.click('[data-range="14"]');
   check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
