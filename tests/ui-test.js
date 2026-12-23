@@ -151,7 +151,10 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const logRows = () => page.locator('#sec-perf table.t tbody tr').count();
   const total = ds.dates.length * msr.length;
   check(await logRows() === 25 && (await page.textContent('#sec-perf .pager')).includes('จาก ' + total), 'ตารางรายวัน: เริ่มที่ 25 แถวต่อหน้า จากทั้งหมด ' + total);
-  check((await page.locator('#vSize option').allTextContents()).join('|') === '10 แถว|25 แถว|50 แถว|100 แถว', 'ตารางรายวัน: เลือกจำนวนต่อหน้า 10/25/50/100');
+  check((await page.locator('#vSize option').allTextContents()).join('|') === '10 แถว|25 แถว|50 แถว|100 แถว|ทั้งหมด', 'ตารางรายวัน: เลือกจำนวนต่อหน้า 10/25/50/100/ทั้งหมด');
+  await page.selectOption('#vSize', '0');
+  check(await logRows() === total && (await page.textContent('#sec-perf .pager')).includes('หน้า 1 / 1'), 'ตารางรายวัน: แสดงทั้งหมดได้');
+  check((await page.locator('#sec-perf table.t thead th').allTextContents()).slice(3).join('|') === 'ลงทะเบียนก่อนหักยกเลิก|ลงทะเบียนจริง|ยกเลิก', 'ตารางรายวัน: ลำดับคอลัมน์ ก่อนหัก จริง ยกเลิก');
   await page.selectOption('#vSize', '100');
   check(await logRows() === 100, 'ตารางรายวัน: แสดง 100 แถว');
   await page.click('#sec-perf .pager button:has-text("หน้าสุดท้าย")');

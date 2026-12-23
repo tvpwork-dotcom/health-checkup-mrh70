@@ -323,7 +323,7 @@
   }
 
   /** ตารางข้อมูลแยกรายวันของทุกหน่วย มีช่วงวันที่และจำนวนแถวต่อหน้าของตัวเอง (ไม่ผูกกับเดือนของปฏิทิน) */
-  var PAGE_SIZES = [10, 25, 50, 100];
+  var PAGE_SIZES = [10, 25, 50, 100, 0]; // 0 = ทั้งหมด
   function logRange() {
     var a = DS.dates.indexOf(view.from), b = DS.dates.indexOf(view.to);
     return [a < 0 ? 0 : a, b < 0 ? DS.dates.length - 1 : b];
@@ -335,23 +335,23 @@
     for (var i = i1; i >= i0; i--) units.forEach(function (u) {
       var has = u.in_source && u.d, total = has ? u.d[i] : null, cancel = has && u.dc ? u.dc[i] : null, active = cancel === null ? null : total - cancel;
       if (has) { sum[0] += total; sum[1] += cancel || 0; sum[2] += active || 0; }
-      rows.push([DS.dates[i], u.code, u.name, total, cancel, active]);
+      rows.push([DS.dates[i], u.code, u.name, total, active, cancel]);
     });
     return { rows: rows, sum: sum, period: D.dateFull(DS.dates[i0]) + ' – ' + D.dateFull(DS.dates[i1]) };
   }
   function logCard() {
     var r = logRange(), data = logData(r[0], r[1]), rows = data.rows, sum = data.sum;
-    var pages = Math.max(1, Math.ceil(rows.length / view.size));
+    var size = view.size || rows.length || 1, pages = Math.max(1, Math.ceil(rows.length / size));
     view.pg = Math.min(Math.max(1, view.pg), pages);
-    var start = (view.pg - 1) * view.size, period = data.period;
-    var cols = [{ t: 'วันที่', f: function (v) { return esc(D.dateShort(v)); } }, T('HCODE'), T('หน่วยบริการ'), N(TRI[0]), N(TRI[2]), N(TRI[1])];
+    var start = (view.pg - 1) * size, period = data.period;
+    var cols = [{ t: 'วันที่', f: function (v) { return esc(D.dateShort(v)); } }, T('HCODE'), T('หน่วยบริการ'), N(TRI[0]), N(TRI[1]), N(TRI[2])];
     // ไฟล์ส่งออกตามที่เลือก: หน้าที่แสดง ทุกหน้าในช่วง หรือทุกวันที่มีข้อมูล (เรียงแบบเดียวกับตารางบนจอ)
     var full = view.scope === 'all' ? logData(0, DS.dates.length - 1) : null;
     if (full) table('tLog', 'ข้อมูลแยกรายวัน', cols, full.rows);
     var allRows = full ? tables.tLog.rows : null;
-    var body = table('tLog', 'ข้อมูลแยกรายวัน', cols, rows, { page: { start: start, size: view.size } });
+    var body = table('tLog', 'ข้อมูลแยกรายวัน', cols, rows, { page: { start: start, size: size } });
     if (full) tables.tLog.rows = allRows;
-    else if (view.scope === 'page') tables.tLog.rows = tables.tLog.rows.slice(start, start + view.size);
+    else if (view.scope === 'page') tables.tLog.rows = tables.tLog.rows.slice(start, start + size);
     tables.tLog.period = ['ช่วงวันที่ของตาราง', full ? full.period : period + (view.scope === 'page' ? ' (หน้า ' + view.pg + ' จาก ' + pages + ')' : '')];
     var scope = '<span class="month-pick"><label for="vScope">ข้อมูลที่ส่งออก</label><select id="vScope">' + SCOPES.map(function (x) { return opt(x[0], x[1], view.scope === x[0]); }).join('') + '</select></span>';
     body = body.replace(/<b style="margin-right:auto">.*?<\/b>/, scope);
@@ -359,9 +359,9 @@
     var days = DS.dates.map(function (d) { return opt(d, D.dateFull(d), false); });
     var pick = function (id, label, k) { return '<select id="' + id + '" aria-label="' + label + '">' + days.map(function (o, i) { return i === k ? o.replace('<option ', '<option selected ') : o; }).join('') + '</select>'; };
     var tools = '<div class="tools log-tools no-print"><span class="flabel">ช่วงวันที่</span><div class="range">' + pick('tFrom', 'ตารางตั้งแต่วันที่', r[0]) + '<span>ถึง</span>' + pick('tTo', 'ตารางถึงวันที่', r[1]) + '</div>' +
-      '<label>แสดงต่อหน้า <select id="vSize">' + PAGE_SIZES.map(function (n) { return opt(String(n), n + ' แถว', view.size === n); }).join('') + '</select></label></div>';
+      '<label>แสดงต่อหน้า <select id="vSize">' + PAGE_SIZES.map(function (n) { return opt(String(n), n ? n + ' แถว' : 'ทั้งหมด', view.size === n); }).join('') + '</select></label></div>';
     var btn = function (pg, text, off) { return '<button type="button" class="source-btn" data-pg="' + pg + '"' + (off ? ' disabled' : '') + '>' + text + '</button>'; };
-    var pager = '<div class="pager no-print"><span>แถว ' + n0(rows.length ? start + 1 : 0) + '–' + n0(Math.min(start + view.size, rows.length)) + ' จาก ' + n0(rows.length) + '</span>' +
+    var pager = '<div class="pager no-print"><span>แถว ' + n0(rows.length ? start + 1 : 0) + '–' + n0(Math.min(start + size, rows.length)) + ' จาก ' + n0(rows.length) + '</span>' +
       btn(1, 'หน้าแรก', view.pg === 1) + btn(view.pg - 1, 'ก่อนหน้า', view.pg === 1) + '<b>หน้า ' + view.pg + ' / ' + pages + '</b>' + btn(view.pg + 1, 'ถัดไป', view.pg === pages) + btn(pages, 'หน้าสุดท้าย', view.pg === pages) + '</div>';
     var sub = period + ' · ก่อนหักยกเลิก ' + n0(sum[0]) + ' · จริง ' + n0(sum[2]) + ' · ยกเลิก ' + n0(sum[1]) + ' คน';
     return card('teal', 'col-12', 'ข้อมูลการลงทะเบียนแยกรายวัน อำเภอแม่สะเรียง', sub, tools + body + pager);
