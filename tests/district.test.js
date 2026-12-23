@@ -62,3 +62,11 @@ test('สำเนาใน docs ตรงกับ shared', () => {
   }
   assert.ok(C.VERSION);
 });
+test('ไฟล์หน้าเว็บอ้างเลขรุ่นตรงกับ package.json (กันเบราว์เซอร์ใช้ไฟล์เก่าค้าง)', () => {
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '../docs/index.html'), 'utf8');
+  const version = require('../package.json').version;
+  const own = [...html.matchAll(/(?:src|href)="((?:assets\/|config\.js)[^"]*)"/g)].map(m => m[1]);
+  assert.strictEqual(own.length, 6);
+  own.forEach(u => assert.ok(u.endsWith('?v=' + version), u));
+});
