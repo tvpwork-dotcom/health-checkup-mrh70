@@ -66,6 +66,7 @@ table.t.period td.num{min-width:48px}
 .tile-num{font-size:.8rem;color:var(--text-muted)}.tile-num b{font-size:1.9rem;color:var(--text-dark);line-height:1.1}
 .tile-bar{height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden}.tile-bar i{display:block;height:100%;background:var(--tc)}
 .tile-line{font-size:.76rem;color:var(--text-muted)}.tile-line em{font-style:normal;font-weight:700}.tile-line em.up{color:#047857}.tile-line em.down{color:#B91C1C}
+.tile-line.tile-new{color:var(--blue);font-weight:700}
 .tile-state{font-size:.7rem;font-weight:700;margin-top:auto;padding-top:3px}
 .tile-quiet .tile-state{color:#B45309}.tile-zero .tile-state{color:#B91C1C}.tile-nodata .tile-state{color:#475569}.tile-active .tile-state{color:#047857}
 @media(max-width:700px){.statstrip{grid-template-columns:repeat(2,1fr)}}

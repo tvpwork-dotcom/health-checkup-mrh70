@@ -249,7 +249,7 @@
       kpi('เฉลี่ยต่อวัน', n1(r.avg.base), 'คน/วัน', 'fa-chart-line', vs(r.avg)) +
       kpi('ร้อยละยกเลิก', p1(r.cancelRate.base), 'ยกเลิก ' + n0(r.cancelled.base) + ' คน', 'fa-user-xmark', vs(r.cancelRate)) +
       kpi('อันดับในจังหวัด', me && me.rank ? me.rank + ' <small>/ ' + ranks.length + ' อำเภอ</small>' : 'N/A', 'เรียงตามจำนวนในช่วงที่เลือก', 'fa-ranking-star') +
-      kpi('หน่วยบริการมีการลงทะเบียนใน 7 วัน', n0(count('active')) + ' <small>/ ' + f.length + ' แห่ง</small>', 'ไม่มีใน 7 วัน ' + count('quiet') + ' · ไม่มียอด ' + count('zero'), 'fa-hospital', vs(r.active7)) +
+      kpi('หน่วยบริการมีการลงทะเบียนใน 7 วัน', n0(count('active')) + ' <small>/ ' + f.length + ' แห่ง</small>', 'ไม่มีใน 7 วันเต็ม ' + count('quiet') + ' · ไม่มียอด ' + count('zero'), 'fa-hospital', vs(r.active7)) +
       kpi('หน่วยบริการไม่มีข้อมูล', n0(count('nodata')) + ' <small>แห่ง</small>', 'ไม่ปรากฏในต้นทาง', 'fa-circle-question') +
       '</div><div class="main-grid">';
     h += card('blue', 'col-12', 'สรุปสถานการณ์', '', analysis(facts()) + method());
@@ -369,7 +369,7 @@
       kpi('เฉลี่ยต่อวัน', n1(total === null ? null : total / days), 'คน/วัน (' + days + ' วัน)', 'fa-chart-line') +
       kpi(freqName + 'สูงสุด', peak === null || !values[peak] ? 'N/A' : n0(values[peak]), peak === null || !values[peak] ? 'ไม่มียอด' : 'คน · ' + labels[peak], 'fa-arrow-up') +
       (one ? kpi('วันที่มีการลงทะเบียน', one.daysWith === null ? 'N/A' : n0(one.daysWith) + ' <small>/ ' + days + ' วัน</small>', info[one.u.id].lastDate ? 'ล่าสุด ' + C.thaiDate(info[one.u.id].lastDate, true) : 'ไม่มียอด', 'fa-calendar-check')
-        : kpi('หน่วยมีลงทะเบียนใน 7 วันล่าสุด', n0(count('active')) + ' <small>/ ' + facts.length + ' แห่ง</small>', 'ไม่มีใน 7 วัน ' + count('quiet') + ' · ไม่มียอด ' + count('zero') + ' · ไม่มีข้อมูล ' + count('nodata'), 'fa-hospital')) +
+        : kpi('หน่วยมีลงทะเบียนใน 7 วันเต็มล่าสุด', n0(count('active')) + ' <small>/ ' + facts.length + ' แห่ง</small>', 'ไม่มีใน 7 วันเต็ม ' + count('quiet') + ' · ไม่มียอด ' + count('zero') + ' · ไม่มีข้อมูล ' + count('nodata'), 'fa-hospital')) +
       '</div>';
 
     // ---------- ภาพรวม: ทุกหน่วยเสมอ ไม่ขึ้นกับการเลือกหน่วย
@@ -382,12 +382,15 @@
     var tiles = '<div class="tiles">' + rows.map(function (r) {
       var x = info[r.u.id], w = x.week, diff = w.last === null || w.prev === null ? null : w.last - w.prev;
       var share = data.total ? (r.total === null ? null : r.total / data.total * 100) : null;
+      var daily = D.daily(r.u, S.status), after = 0, newer = false;
+      if (daily && w.end) for (var j = DS.dates.indexOf(w.end) + 1; j <= S.i1; j++) { after += daily[j]; newer = true; }
       return '<button type="button" class="tile tile-' + x.state + (view.mu === r.u.id ? ' on' : '') + '" data-mu="' + r.u.id + '" aria-pressed="' + (view.mu === r.u.id) + '">' +
         '<span class="tile-name">' + esc(r.u.name) + '</span>' +
         '<span class="tile-num"><b>' + n0(r.total) + '</b> คน</span>' +
         '<span class="tile-bar"><i style="width:' + (r.total ? Math.max(3, r.total / maxTotal * 100) : 0) + '%"></i></span>' +
         '<span class="tile-line">สัดส่วน ' + (share === null ? 'N/A' : p1(share)) + '</span>' +
-        '<span class="tile-line">7 วันล่าสุด ' + n0(w.last) + (diff === null ? '' : ' <em class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '▲ ' + n0(diff) : diff < 0 ? '▼ ' + n0(-diff) : 'เท่าเดิม') + '</em>') + '</span>' +
+        '<span class="tile-line">7 วันเต็มล่าสุด ' + n0(w.last) + (diff === null ? '' : ' <em class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '▲ ' + n0(diff) : diff < 0 ? '▼ ' + n0(-diff) : 'เท่าเดิม') + '</em>') + '</span>' +
+        (newer && after > 0 ? '<span class="tile-line tile-new">หลังจากนั้น (ระหว่างวัน) ' + n0(after) + ' คน</span>' : '') +
         '<span class="tile-line">ลงทะเบียนล่าสุด ' + (x.lastDate ? esc(C.thaiDate(x.lastDate, true)) : 'N/A') + '</span>' +
         '<span class="tile-state">' + esc(D.STATE_LABEL[x.state]) + '</span></button>';
     }).join('') + '</div>';
@@ -398,7 +401,7 @@
     if (wkAll.last !== null && wkAll.prev !== null) over.push('7 วันเต็มล่าสุด ทั้งอำเภอ ' + n0(wkAll.last) + ' คน เทียบกับ 7 วันก่อนหน้า ' + n0(wkAll.prev) + ' คน');
     h += '<div class="main-grid">';
     h += card('blue', 'col-12', 'ภาพรวมสถานะหน่วยบริการ (' + n0(facts.length) + ' แห่ง)', rangeText() + ' · ' + measureText() + (wkEnd ? ' · 7 วันเต็มล่าสุดสิ้นสุด ' + C.thaiDate(wkEnd, true) : ''),
-      strip + tiles + '<p class="method">สัญลักษณ์ ▲ ▼ เทียบกับ 7 วันก่อนหน้า · กดที่หน่วยบริการเพื่อดูรายละเอียดเฉพาะหน่วย</p>' + analysis(over));
+      strip + tiles + '<p class="method">สถานะและสัญลักษณ์ ▲ ▼ คิดจาก 7 วันเต็มล่าสุด (ไม่รวมวันที่ยังไม่จบ) เทียบกับ 7 วันก่อนหน้า · กดที่หน่วยบริการเพื่อดูรายละเอียดเฉพาะหน่วย</p>' + analysis(over));
 
     // ---------- รายละเอียด
     h += part('การวิเคราะห์รายละเอียด', one ? '<button type="button" class="source-btn no-print" data-mu="">ดูทุกหน่วยบริการ</button>' : '');
@@ -432,7 +435,7 @@
       var body = r.total === null ? '<div class="mini-empty">ไม่มีข้อมูลในต้นทาง</div>' : r.total === 0 ? '<div class="mini-empty">ไม่มียอดในช่วงที่เลือก</div>'
         : (queue.push({ id: 'cm' + r.u.id, cfg: { mini: true, type: view.freq === 'day' && labels.length > 10 ? 'line' : 'bar', labels: labels, datasets: [{ label: r.u.name, data: r.values, color: colorOf[r.u.id] }] } }), '<div class="mini-box"><canvas id="cm' + r.u.id + '" role="img" aria-label="แนวโน้ม ' + esc(r.u.name) + '"></canvas></div>');
       return '<div class="ucard" style="--uc:' + colorOf[r.u.id] + '"><div class="ucard-h"><button type="button" class="linkish" data-mu="' + r.u.id + '">' + esc(r.u.name) + '</button><span class="state state-' + x.state + '">' + esc(D.STATE_LABEL[x.state]) + '</span></div>' +
-        '<div class="ucard-n"><b>' + n0(r.total) + '</b> คน<span>7 วันล่าสุด ' + n0(x.week.last) + ' · เฉลี่ย ' + n1(r.avg) + '/วัน · ล่าสุด ' + (x.lastDate ? esc(C.thaiDate(x.lastDate, true)) : 'N/A') + '</span></div>' + body + '</div>';
+        '<div class="ucard-n"><b>' + n0(r.total) + '</b> คน<span>7 วันเต็มล่าสุด ' + n0(x.week.last) + ' · เฉลี่ย ' + n1(r.avg) + '/วัน · ล่าสุด ' + (x.lastDate ? esc(C.thaiDate(x.lastDate, true)) : 'N/A') + '</span></div>' + body + '</div>';
     }).join('');
     var stateText = [];
     if (!one) ['quiet', 'zero', 'nodata'].forEach(function (s) { if (by(s).length) stateText.push(D.STATE_LABEL[s] + ' ' + n0(by(s).length) + ' แห่ง: ' + names(by(s))); });
