@@ -48,3 +48,25 @@ table.t.period th.name,table.t.period td.name{position:sticky;left:0;background:
 table.t.period th.name{background:#EFF6FF;z-index:3}
 table.t.period tr.sum td{background:#ECFDF5;font-weight:700}
 table.t.period td.num{min-width:48px}
+
+.part{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.main-grid>.part{margin:8px 0 -2px}
+.part h3{margin:0;font-size:1.05rem;font-weight:800;color:var(--blue)}
+.part::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,#93C5FD,transparent);order:1}
+.part button{order:2}
+.statstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stat{border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:10px}
+.stat b{font-size:2rem;line-height:1}.stat span{font-size:.8rem;font-weight:700}
+.stat-active{background:#D1FAE5;color:#047857}.stat-quiet{background:#FEF3C7;color:#B45309}.stat-zero{background:#FEE2E2;color:#B91C1C}.stat-nodata{background:#F1F5F9;color:#475569}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{--tc:#10B981;--tb:#F0FDF4;display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;color:var(--text-dark);background:var(--tb);border:1px solid var(--border);border-top:5px solid var(--tc);border-radius:10px;padding:9px 10px;cursor:pointer;min-width:0}
+.tile-quiet{--tc:#F59E0B;--tb:#FFFBEB}.tile-zero{--tc:#EF4444;--tb:#FEF2F2}.tile-nodata{--tc:#94A3B8;--tb:#F8FAFC}
+.tile.on{outline:3px solid var(--blue);outline-offset:1px}
+.tile-name{font-weight:700;font-size:.86rem}
+.tile-num{font-size:.8rem;color:var(--text-muted)}.tile-num b{font-size:1.9rem;color:var(--text-dark);line-height:1.1}
+.tile-bar{height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden}.tile-bar i{display:block;height:100%;background:var(--tc)}
+.tile-line{font-size:.76rem;color:var(--text-muted)}.tile-line em{font-style:normal;font-weight:700}.tile-line em.up{color:#047857}.tile-line em.down{color:#B91C1C}
+.tile-state{font-size:.7rem;font-weight:700;margin-top:auto;padding-top:3px}
+.tile-quiet .tile-state{color:#B45309}.tile-zero .tile-state{color:#B91C1C}.tile-nodata .tile-state{color:#475569}.tile-active .tile-state{color:#047857}
+@media(max-width:700px){.statstrip{grid-template-columns:repeat(2,1fr)}}
+@media print{.tile,.stat,.tile-bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

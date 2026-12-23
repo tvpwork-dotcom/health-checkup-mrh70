@@ -87,6 +87,14 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(all.sets === msr.length && all.days === ds.dates.length && all.total === sum(src.map(u => u.total)), 'กราฟรวมแยกหน่วย: ครบ ' + msr.length + ' แถว ทุกวัน และยอดตรง');
   check(all.heights.every(h => h > 45), 'กราฟรวมแยกหน่วย: ทุกแถวสูงพอให้อ่านตัวเลข');
   await (await page.$('#cLanes')).screenshot({ path: path.join(shots, 'lanes.png') });
+  check(await page.locator('.tile').count() === msr.length, 'ภาพรวม: การ์ดสถานะครบ ' + msr.length + ' แห่ง');
+  check(sum((await page.locator('.stat b').allTextContents()).map(Number)) === msr.length, 'ภาพรวม: จำนวนตามสถานะรวมครบทุกแห่ง');
+  check(sum((await page.locator('.tile-num b').allTextContents()).map(t => t === 'N/A' ? 0 : Number(t.replace(/,/g, '')))) === sum(src.map(u => u.total)), 'ภาพรวม: ยอดรายหน่วยรวมตรงกับยอดอำเภอ');
+  const heads = await page.locator('#sec-tracking .card-head h3').allTextContents();
+  check(heads.length === 5 && heads[0].includes('ภาพรวม') && heads[4].includes('ตาราง'), 'ลำดับหัวข้อ: ภาพรวมก่อน แล้วรายละเอียด');
+  await page.click('.tile[data-mu]');
+  check(await page.locator('.ucard').count() === 1 && await page.locator('.tile').count() === msr.length, 'กดการ์ดภาพรวมแล้วดูรายละเอียดเฉพาะหน่วย โดยภาพรวมยังครบ');
+  await page.click('.part [data-mu=""]');
   check(await page.locator('.ucard').count() === msr.length, 'การ์ดแยกหน่วยครบ ' + msr.length + ' แห่ง');
   await page.selectOption('#vMu', '11205');
   check((await lanes()).sets === 1, 'กราฟรวมแสดงเฉพาะหน่วยที่เลือก');

@@ -363,23 +363,69 @@
     var h = title('Monitor สถานบริการ อำเภอแม่สะเรียง') + '<div class="tools no-print">' +
       '<span class="seg" role="group" aria-label="ความถี่">' + FREQ.map(function (x) { return '<button type="button" data-freq="' + x[0] + '" class="' + (view.freq === x[0] ? 'on' : '') + '" aria-pressed="' + (view.freq === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</span>' +
       '<label>หน่วยบริการ <select id="vMu">' + opt('', 'ทุกหน่วยบริการ', !view.mu) + MD.units.map(function (u) { return opt(u.id, u.code + ' ' + u.name, view.mu === u.id); }).join('') + '</select></label></div>';
+    h += part('ภาพรวมทุกหน่วยบริการ');
     h += '<div class="kpi-grid">' +
       kpi('ยอดในช่วงที่เลือก', n0(total), 'คน · ' + scopeName, 'fa-calendar-days') +
       kpi('เฉลี่ยต่อวัน', n1(total === null ? null : total / days), 'คน/วัน (' + days + ' วัน)', 'fa-chart-line') +
       kpi(freqName + 'สูงสุด', peak === null || !values[peak] ? 'N/A' : n0(values[peak]), peak === null || !values[peak] ? 'ไม่มียอด' : 'คน · ' + labels[peak], 'fa-arrow-up') +
       (one ? kpi('วันที่มีการลงทะเบียน', one.daysWith === null ? 'N/A' : n0(one.daysWith) + ' <small>/ ' + days + ' วัน</small>', info[one.u.id].lastDate ? 'ล่าสุด ' + C.thaiDate(info[one.u.id].lastDate, true) : 'ไม่มียอด', 'fa-calendar-check')
         : kpi('หน่วยมีลงทะเบียนใน 7 วันล่าสุด', n0(count('active')) + ' <small>/ ' + facts.length + ' แห่ง</small>', 'ไม่มีใน 7 วัน ' + count('quiet') + ' · ไม่มียอด ' + count('zero') + ' · ไม่มีข้อมูล ' + count('nodata'), 'fa-hospital')) +
-      '</div><div class="main-grid">';
+      '</div>';
 
+    // ---------- ภาพรวม: ทุกหน่วยเสมอ ไม่ขึ้นกับการเลือกหน่วย
+    var names = function (list) { return list.map(function (x) { return x.u.name; }).join(', '); };
+    var by = function (s) { return facts.filter(function (x) { return x.state === s; }); };
+    var maxTotal = Math.max.apply(null, rows.map(function (r) { return r.total || 0; }).concat([1]));
+    var strip = '<div class="statstrip">' + ['active', 'quiet', 'zero', 'nodata'].map(function (s) {
+      return '<div class="stat stat-' + s + '"><b>' + n0(count(s)) + '</b><span>' + esc(D.STATE_LABEL[s]) + '</span></div>';
+    }).join('') + '</div>';
+    var tiles = '<div class="tiles">' + rows.map(function (r) {
+      var x = info[r.u.id], w = x.week, diff = w.last === null || w.prev === null ? null : w.last - w.prev;
+      var share = data.total ? (r.total === null ? null : r.total / data.total * 100) : null;
+      return '<button type="button" class="tile tile-' + x.state + (view.mu === r.u.id ? ' on' : '') + '" data-mu="' + r.u.id + '" aria-pressed="' + (view.mu === r.u.id) + '">' +
+        '<span class="tile-name">' + esc(r.u.name) + '</span>' +
+        '<span class="tile-num"><b>' + n0(r.total) + '</b> คน</span>' +
+        '<span class="tile-bar"><i style="width:' + (r.total ? Math.max(3, r.total / maxTotal * 100) : 0) + '%"></i></span>' +
+        '<span class="tile-line">สัดส่วน ' + (share === null ? 'N/A' : p1(share)) + '</span>' +
+        '<span class="tile-line">7 วันล่าสุด ' + n0(w.last) + (diff === null ? '' : ' <em class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '▲ ' + n0(diff) : diff < 0 ? '▼ ' + n0(-diff) : 'เท่าเดิม') + '</em>') + '</span>' +
+        '<span class="tile-line">ลงทะเบียนล่าสุด ' + (x.lastDate ? esc(C.thaiDate(x.lastDate, true)) : 'N/A') + '</span>' +
+        '<span class="tile-state">' + esc(D.STATE_LABEL[x.state]) + '</span></button>';
+    }).join('') + '</div>';
+    var top = rows[0], wkEnd = facts.length && facts[0].week.end, wkAll = D.week(MD.base, DS, f);
+    var over = [];
+    if (data.total !== null) over.push('อ.แม่สะเรียง ' + measureText() + ' ' + n0(data.total) + ' คน มีหน่วยบริการที่มียอด ' + n0(count('active') + count('quiet')) + ' จาก ' + n0(facts.length) + ' แห่ง');
+    if (top && top.total > 0) over.push(top.u.name + ' มียอดสูงสุด ' + n0(top.total) + ' คน (' + p1(top.total / data.total * 100) + ' ของอำเภอ)');
+    if (wkAll.last !== null && wkAll.prev !== null) over.push('7 วันเต็มล่าสุด ทั้งอำเภอ ' + n0(wkAll.last) + ' คน เทียบกับ 7 วันก่อนหน้า ' + n0(wkAll.prev) + ' คน');
+    h += '<div class="main-grid">';
+    h += card('blue', 'col-12', 'ภาพรวมสถานะหน่วยบริการ (' + n0(facts.length) + ' แห่ง)', rangeText() + ' · ' + measureText() + (wkEnd ? ' · 7 วันเต็มล่าสุดสิ้นสุด ' + C.thaiDate(wkEnd, true) : ''),
+      strip + tiles + '<p class="method">สัญลักษณ์ ▲ ▼ เทียบกับ 7 วันก่อนหน้า · กดที่หน่วยบริการเพื่อดูรายละเอียดเฉพาะหน่วย</p>' + analysis(over));
+
+    // ---------- รายละเอียด
+    h += part('การวิเคราะห์รายละเอียด', one ? '<button type="button" class="source-btn no-print" data-mu="">ดูทุกหน่วยบริการ</button>' : '');
     var stacked = one ? [{ label: one.u.name, data: one.values, color: colorOf[one.u.id] }]
       : rows.filter(function (r) { return r.total > 0; }).map(function (r) { return { label: r.u.name, data: r.values, color: colorOf[r.u.id] }; });
-    h += card('blue', 'col-12', 'แนวโน้ม' + freqName + ': ' + scopeName, '', (stacked.length ? chart('cMon', { stacked: !one, height: 380, labels: labels, datasets: stacked }) : '<div class="state-box">ไม่มียอดในช่วงที่เลือก</div>') + (data.periods.some(function (p) { return p.partial; }) ? '<p class="method">* ช่วงที่ยังไม่ครบ หรือมีวันที่ยังไม่จบวัน จึงเทียบกับช่วงเต็มโดยตรงไม่ได้</p>' : ''));
+    var trend = [];
+    if (total !== null) {
+      trend.push(scopeName + ' รวม ' + n0(total) + ' คน เฉลี่ย ' + n1(total / days) + ' คน/วัน');
+      if (peak !== null && values[peak]) trend.push(freqName + 'สูงสุด ' + labels[peak] + ' ' + n0(values[peak]) + ' คน (' + p1(values[peak] / total * 100) + ' ของยอดในช่วง)');
+      var full = [];
+      data.periods.forEach(function (p, i) { if (!p.partial) full.push(i); });
+      if (full.length > 1) {
+        var x1 = full[full.length - 2], x2 = full[full.length - 1], d = values[x2] - values[x1];
+        trend.push('ช่วงเต็มล่าสุด ' + data.periods[x2].label + ' ' + n0(values[x2]) + ' คน เทียบกับ ' + data.periods[x1].label + ' ' + n0(values[x1]) + ' คน (' + (d === 0 ? 'เท่ากัน' : (d > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ') + n0(Math.abs(d)) + ' คน') + ')');
+      }
+      if (view.freq === 'month' && data.periods.length === 1) trend.push('ข้อมูลในช่วงที่เลือกมีเดือนเดียว ยังเปรียบเทียบระหว่างเดือนไม่ได้');
+    }
+    h += card('teal', 'col-12', 'แนวโน้ม' + freqName + ': ' + scopeName, '', (stacked.length ? chart('cMon', { stacked: !one, height: 380, labels: labels, datasets: stacked }) : '<div class="state-box">ไม่มียอดในช่วงที่เลือก</div>') + (data.periods.some(function (p) { return p.partial; }) ? '<p class="method">* ช่วงที่ยังไม่ครบ หรือมีวันที่ยังไม่จบวัน จึงเทียบกับช่วงเต็มโดยตรงไม่ได้</p>' : '') + analysis(trend));
 
     var lanes = picked.map(function (r) {
       return { name: r.u.name, values: r.values, color: colorOf[r.u.id], note: r.total === null ? 'ไม่มีข้อมูลในต้นทาง (N/A)' : 'รวม ' + n0(r.total) + ' คน' };
     });
+    var regular = picked.filter(function (r) { return r.daysWith > 0; }).sort(function (a, b) { return b.daysWith - a.daysWith; });
+    var laneText = [];
+    if (regular.length) laneText.push('จำนวนวันที่มีการลงทะเบียน (จาก ' + n0(days) + ' วัน): ' + regular.map(function (r) { return r.u.name + ' ' + n0(r.daysWith) + ' วัน'; }).join(', '));
     h += card('pink', 'col-12', 'แนวโน้ม' + freqName + ' แยกหน่วยบริการ ในกราฟเดียว', '', chart('cLanes', { lanes: lanes, labels: labels, height: Math.max(260, lanes.length * 72 + 60), minWidth: 190 + labels.length * 34 }) +
-      '<p class="method">ตัวเลขบนจุดคือจำนวนคนในแต่ละช่วง จุดที่ไม่มีตัวเลขคือ 0 · แต่ละแถวมีสเกลของหน่วยบริการนั้น จึงเทียบความสูงข้ามแถวไม่ได้</p>');
+      '<p class="method">ตัวเลขบนจุดคือจำนวนคนในแต่ละช่วง จุดที่ไม่มีตัวเลขคือ 0 · แต่ละแถวมีสเกลของหน่วยบริการนั้น จึงเทียบความสูงข้ามแถวไม่ได้</p>' + analysis(laneText));
 
     var minis = picked.map(function (r) {
       var x = info[r.u.id];
@@ -388,23 +434,15 @@
       return '<div class="ucard" style="--uc:' + colorOf[r.u.id] + '"><div class="ucard-h"><button type="button" class="linkish" data-mu="' + r.u.id + '">' + esc(r.u.name) + '</button><span class="state state-' + x.state + '">' + esc(D.STATE_LABEL[x.state]) + '</span></div>' +
         '<div class="ucard-n"><b>' + n0(r.total) + '</b> คน<span>7 วันล่าสุด ' + n0(x.week.last) + ' · เฉลี่ย ' + n1(r.avg) + '/วัน · ล่าสุด ' + (x.lastDate ? esc(C.thaiDate(x.lastDate, true)) : 'N/A') + '</span></div>' + body + '</div>';
     }).join('');
-    h += card('teal', 'col-12', 'แยกรายหน่วยบริการ (' + freqName + ')', '', '<div class="ugrid">' + minis + '</div><p class="method">แกนตั้งของแต่ละกราฟมีสเกลของหน่วยบริการนั้น ใช้ดูรูปแบบแนวโน้ม · ขนาดยอดดูจากตัวเลขและตารางด้านล่าง</p>');
+    var stateText = [];
+    if (!one) ['quiet', 'zero', 'nodata'].forEach(function (s) { if (by(s).length) stateText.push(D.STATE_LABEL[s] + ' ' + n0(by(s).length) + ' แห่ง: ' + names(by(s))); });
+    else stateText.push(one.u.name + ': ' + D.STATE_LABEL[info[one.u.id].state] + (info[one.u.id].lastDate ? ' · ลงทะเบียนล่าสุด ' + C.thaiDate(info[one.u.id].lastDate, true) : ''));
+    h += card('orange', 'col-12', 'รายละเอียดรายหน่วยบริการ (' + freqName + ')', '', '<div class="ugrid">' + minis + '</div><p class="method">แกนตั้งของแต่ละกราฟมีสเกลของหน่วยบริการนั้น ใช้ดูรูปแบบแนวโน้ม · ขนาดยอดดูจากตัวเลขและตารางด้านล่าง</p>' + analysis(stateText));
 
     h += card('purple', 'col-12', 'ตาราง' + freqName + ' แยกหน่วยบริการ (คน)', '', periodTable(data, picked, !one));
-
-    var txt = [];
-    if (total !== null) {
-      txt.push(scopeName + ' ' + measureText() + ' ' + n0(total) + ' คน เฉลี่ย ' + n1(total / days) + ' คน/วัน');
-      var full = [];
-      data.periods.forEach(function (p, i) { if (!p.partial) full.push(i); });
-      if (full.length > 1) {
-        var a = full[full.length - 2], b = full[full.length - 1], d = values[b] - values[a];
-        txt.push('ช่วงเต็มล่าสุด ' + data.periods[b].label + ' ' + n0(values[b]) + ' คน เทียบกับ ' + data.periods[a].label + ' ' + n0(values[a]) + ' คน (' + (d === 0 ? 'เท่ากัน' : (d > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ') + n0(Math.abs(d)) + ' คน') + ')');
-      }
-      if (view.freq === 'month' && data.periods.length === 1) txt.push('ข้อมูลในช่วงที่เลือกมีเดือนเดียว ยังเปรียบเทียบระหว่างเดือนไม่ได้');
-    }
-    return h + '</div>' + analysis(txt);
+    return h + '</div>';
   }
+  function part(t, extra) { return '<div class="part col-12"><h3>' + esc(t) + '</h3>' + (extra || '') + '</div>'; }
   /** ตารางหน่วยบริการ × ช่วงเวลา พร้อมแถวรวมอำเภอ */
   function periodTable(data, rows, withSum) {
     var cols = [T('หน่วยบริการ'), N('รวม'), N('เฉลี่ย/วัน', n1)].concat(data.periods.map(function (p) { return N(p.label + (p.partial ? ' *' : '')); }));
@@ -742,7 +780,7 @@
       var d = t.dataset;
       if (d.op) exportOnepage(d.op);
       else if (d.freq) { view.freq = d.freq; render(); }
-      else if (d.mu) { view.mu = d.mu; render(); }
+      else if (d.mu !== undefined) { view.mu = d.mu === view.mu ? '' : d.mu; render(); }
       else if (d.x) { var p = d.x.split(':'); exportTable(p[0], p[1]); }
       else if (d.sort) { var s = d.sort.split(':'), cur = sortState[s[0]]; sortState[s[0]] = { c: Number(s[1]), d: cur && cur.c === Number(s[1]) ? -cur.d : 1 }; render(); }
       else if (d.unit) { view.unit = d.unit; render(); var el = $('cU1'); if (el) el.closest('.card').scrollIntoView({ block: 'start' }); }
