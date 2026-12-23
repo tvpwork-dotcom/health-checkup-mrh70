@@ -110,6 +110,18 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
   await dl('[data-x="xlsx:tMon"]', 'ส่งออกตารางติดตาม');
   await page.click('#resetBtn');
+  // ประเด็นสำคัญต้องสั้นและตรงเรื่อง
+  await go('monitor');
+  check((await page.locator('#sec-monitor .key-points li b').allTextContents()).join('|') === 'เปรียบเทียบ|ผลงานรวม|หน่วยบริการ|กลุ่มอายุ|แนวโน้ม', 'ภาพรวมสรุปเฉพาะประเด็นสำคัญ');
+  const regionTotal = sum(ds.units.filter(u => u.in_source).map(u => u.total)) / 7;
+  const avgNums = (await page.locator('.avg-bar b').allTextContents()).map(t => Number(t.replace(/,/g, '')));
+  check(avgNums.length === 3 && avgNums[0] === sum(src.map(u => u.total)) && Math.abs(avgNums[1] - regionTotal) < 0.06, 'เปรียบเทียบภาพรวม: อำเภอ และเฉลี่ยต่ออำเภอของจังหวัด (÷7) ตรงกับข้อมูล');
+  check((await page.textContent('#sec-monitor .avg-grid')).includes('÷ 103 อำเภอ'), 'เปรียบเทียบภาพรวม: ระบุวิธีคิดค่าเฉลี่ยต่ออำเภอ');
+  for (const t of tabs.filter(t => t !== 'onepage' && t !== 'data')) {
+    await go(t);
+    const n = await page.locator('#sec-' + t + ' .chart-analysis li').count();
+    check(n >= 1 && n <= 6, 'แท็บ ' + t + ' ข้อความวิเคราะห์กระชับ (' + n + ' ข้อ)');
+  }
   // วันที่ทุกจุดต้องเป็น วัน เดือน ปี พ.ศ.
   const badDate = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|20[2-3]\d(?![\d-])|\d (ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)(?! ?\d{2})/;
   for (const t of tabs) {
