@@ -15,21 +15,21 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
-  let primaryDown = false;
+  let primaryDown = false, served = ds;
   await ctx.route(/^https:\/\//, route => {
     const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
     if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
     if (u.includes('public-summary.json')) {
       if (primaryDown && u.includes('datamindsets')) return route.fulfill({ status: 500, body: '' });
-      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ds) });
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(served) });
     }
     route.fulfill({ contentType: 'text/css', body: '' });
   });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of 500/.test(m.text()) && errors.push(m.text()));
   const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
-  await page.goto(base); await page.waitForSelector('.kpi-value');
-  const tabs = ['monitor', 'onepage', 'tracking', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
+  await page.goto(base); await page.waitForSelector('#sec-perf table.heat');
+  const tabs = ['perf', 'monitor', 'onepage', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
   const go = async t => { await page.evaluate(t => { location.hash = t; }, t); await page.waitForSelector('#sec-' + t); await page.waitForTimeout(200); };
   for (const t of tabs) {
     await go(t);
@@ -81,35 +81,6 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const XLSX = require('xlsx'); const wb = XLSX.readFile(await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวด'));
   check(['เทียบค่าเฉลี่ย', 'หน่วยบริการ อ.แม่สะเรียง', 'ข้อมูลรายวัน'].every(n => wb.SheetNames.includes(n)), 'Excel มีชีตครบ (' + wb.SheetNames.length + ' ชีต)');
   check(XLSX.utils.sheet_to_json(wb.Sheets['หน่วยบริการ อ.แม่สะเรียง'], { header: 1 }).some(r => r[2] === '06859'), 'HCODE เก็บเลข 0 นำหน้าใน Excel');
-  await go('tracking');
-  for (const [mode, name] of [['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']]) {
-    await page.click('[data-freq="' + mode + '"]');
-    const sumRow = page.locator('#sec-tracking table.period tr.sum td');
-    check((await sumRow.nth(1).textContent()).trim() === fmt(sum(src.map(u => u.total))), 'Monitor ' + name + ' ยอดรวมตรง');
-    await page.screenshot({ path: path.join(shots, 'tracking-' + mode + '.png'), fullPage: true });
-  }
-  await page.click('[data-freq="day"]');
-  const lanes = () => page.evaluate(() => { const c = window.Chart.getChart(document.getElementById('cLanes')); return { sets: c.data.datasets.length, days: c.data.labels.length, total: c.data.datasets.reduce((a, d) => a + d.data.reduce((x, y) => x + (y || 0), 0), 0), heights: c.data.datasets.map(d => Math.round(c.scales[d.yAxisID].height)) }; });
-  const all = await lanes();
-  check(all.sets === msr.length && all.days === ds.dates.length && all.total === sum(src.map(u => u.total)), 'กราฟรวมแยกหน่วย: ครบ ' + msr.length + ' แถว ทุกวัน และยอดตรง');
-  check(all.heights.every(h => h > 45), 'กราฟรวมแยกหน่วย: ทุกแถวสูงพอให้อ่านตัวเลข');
-  await (await page.$('#cLanes')).screenshot({ path: path.join(shots, 'lanes.png') });
-  check(await page.locator('.tile').count() === msr.length, 'ภาพรวม: การ์ดสถานะครบ ' + msr.length + ' แห่ง');
-  check(sum((await page.locator('.stat b').allTextContents()).map(Number)) === msr.length, 'ภาพรวม: จำนวนตามสถานะรวมครบทุกแห่ง');
-  check(sum((await page.locator('.tile-num b').allTextContents()).map(t => t === 'N/A' ? 0 : Number(t.replace(/,/g, '')))) === sum(src.map(u => u.total)), 'ภาพรวม: ยอดรายหน่วยรวมตรงกับยอดอำเภอ');
-  const heads = await page.locator('#sec-tracking .card-head h3').allTextContents();
-  check(heads.length === 5 && heads[0].includes('ภาพรวม') && heads[4].includes('ตาราง'), 'ลำดับหัวข้อ: ภาพรวมก่อน แล้วรายละเอียด');
-  await page.click('.tile[data-mu]');
-  check(await page.locator('.ucard').count() === 1 && await page.locator('.tile').count() === msr.length, 'กดการ์ดภาพรวมแล้วดูรายละเอียดเฉพาะหน่วย โดยภาพรวมยังครบ');
-  await page.click('.part [data-mu=""]');
-  check(await page.locator('.ucard').count() === msr.length, 'การ์ดแยกหน่วยครบ ' + msr.length + ' แห่ง');
-  await page.selectOption('#vMu', '11205');
-  check((await lanes()).sets === 1, 'กราฟรวมแสดงเฉพาะหน่วยที่เลือก');
-  check(await page.locator('.ucard').count() === 1 && await kpi('ยอดในช่วงที่เลือก') === fmt(ds.units.find(u => u.code === '11205').total), 'เลือกหน่วยบริการเดียว');
-  await page.click('[data-range="14"]');
-  check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
-  await dl('[data-x="xlsx:tMon"]', 'ส่งออกตารางติดตาม');
-  await page.click('#resetBtn');
   // ประเด็นสำคัญต้องสั้นและตรงเรื่อง
   await go('monitor');
   check((await page.locator('#sec-monitor .key-points li b').allTextContents()).join('|') === 'เปรียบเทียบ|ผลงานรวม|หน่วยบริการ|กลุ่มอายุ|แนวโน้ม', 'ภาพรวมสรุปเฉพาะประเด็นสำคัญ');
@@ -117,7 +88,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const avgNums = (await page.locator('.avg-bar b').allTextContents()).map(t => Number(t.replace(/,/g, '')));
   check(avgNums.length === 3 && avgNums[0] === sum(src.map(u => u.total)) && Math.abs(avgNums[1] - regionTotal) < 0.06, 'เปรียบเทียบภาพรวม: อำเภอ และเฉลี่ยต่ออำเภอของจังหวัด (÷7) ตรงกับข้อมูล');
   check((await page.textContent('#sec-monitor .avg-grid')).includes('÷ 103 อำเภอ'), 'เปรียบเทียบภาพรวม: ระบุวิธีคิดค่าเฉลี่ยต่ออำเภอ');
-  for (const t of tabs.filter(t => t !== 'onepage' && t !== 'data')) {
+  for (const t of tabs.filter(t => !['perf', 'onepage', 'data'].includes(t))) {
     await go(t);
     const n = await page.locator('#sec-' + t + ' .chart-analysis li').count();
     check(n >= 1 && n <= 6, 'แท็บ ' + t + ' ข้อความวิเคราะห์กระชับ (' + n + ' ข้อ)');
@@ -140,7 +111,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const prov = { total: sum(ds.units.filter(u => u.in_source).map(u => u.total)), cancelled: sum(ds.units.filter(u => u.in_source).map(u => u.cancelled)) };
   const mine = { total: sum(src.map(u => u.total)), cancelled: sum(src.map(u => u.cancelled)) };
   const want = [mine.total, mine.total - mine.cancelled, mine.cancelled, prov.total, prov.total - prov.cancelled, prov.cancelled].map(fmt).join('|');
-  for (const t of tabs.filter(t => t !== 'onepage')) {
+  for (const t of tabs.filter(t => t !== 'onepage' && t !== 'perf')) {
     await go(t);
     check((await page.locator('.tri-nums b, .tri-cmp b').allTextContents()).join('|') === want, 'แท็บ ' + t + ' สรุป 3 ยอดอำเภอและจังหวัดตรงกับข้อมูล');
   }
@@ -157,35 +128,35 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     const missing = await page.evaluate(() => {
       const ids = new Set(Array.from(document.querySelectorAll('#content [data-x^="xlsx:"]')).map(b => b.dataset.x.slice(5)));
       const own = { cTrend: 'tTrend' };
-      const out = Array.from(document.querySelectorAll('#content canvas')).map(c => c.id).filter(id => !(ids.has(id) || ids.has(own[id]) || (/^cm/.test(id) && ids.has('tMon')) || /^o[DTUA]$/.test(id) && ids.has(id)));
+      const out = Array.from(document.querySelectorAll('#content canvas')).map(c => c.id).filter(id => !(ids.has(id) || ids.has(own[id]) || /^o[DTUA]$/.test(id) && ids.has(id)));
       if (document.querySelector('#content .kpi-grid') && !Array.from(ids).some(i => /^tKpi/.test(i))) out.push('KPI');
       return out;
     });
     check(missing.length === 0, 'แท็บ ' + t + ' ทุกกราฟมีตารางส่งออกได้ ' + missing.join(', '));
   }
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
-  await go('tracking');
-  let rowsCsv = await csvRows('cMon');
-  check(rowsCsv.filter(r => /^"\d+ ธ\.ค\. 2569/.test(r)).length === ds.dates.length, 'ตารางกราฟแนวโน้มส่งออกครบทุกวัน');
-  check((await csvRows('tStat')).filter(r => msr.some(u => r.startsWith('"' + u.code + '"'))).length === msr.length, 'ตารางสถานะส่งออกครบ ' + msr.length + ' แห่ง');
-  await go('facility');
-  rowsCsv = await csvRows('tHeat');
-  check(rowsCsv.some(r => r.split('","').length === ds.dates.length + 2), 'ปฏิทินรายวันส่งออกครบทุกวัน ไม่จำกัด 31 วัน');
-  await go('facility');
+  // แท็บแรก: Monitor ผลการดำเนินงาน
+  await page.goto(base); await page.waitForSelector('#sec-perf');
+  check((await page.locator('#nav a').first().textContent()).trim() === 'Monitor ผลการดำเนินงาน', 'Monitor ผลการดำเนินงาน เป็นแท็บแรกและหน้าเริ่มต้น');
+  check(!(await page.locator('#nav').textContent()).includes('Monitor สถานบริการ'), 'ลบแท็บ Monitor สถานบริการ แล้ว');
   const nums = async sel => (await page.locator(sel).allTextContents()).map(t => Number(t.replace(/[^\d]/g, '') || 0));
-  const foot = await nums('#sec-facility table.heat tfoot td');
-  const dayWant = ds.dates.map((_, i) => sum(src.map(u => u.d[i])));
-  check(foot.length === ds.dates.length + 1 && foot[0] === sum(dayWant) && foot.slice(1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
-  check(sum(await nums('#sec-facility table.heat tbody td.sumcol')) === sum(dayWant), 'ปฏิทิน: คอลัมน์รวมรายหน่วยบวกกันได้ยอดอำเภอ');
-  check((await csvRows('tHeat')).some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')), 'ปฏิทินที่ส่งออกมีแถวรวม');
-  await page.fill('#vSearch', '11205'); await page.waitForTimeout(600);
-  check((await page.locator('#sec-facility table.heat tfoot th').textContent()) === 'รวมหน่วยที่แสดง', 'ปฏิทิน: เมื่อกรองหน่วย ป้ายแถวรวมระบุว่ารวมเฉพาะที่แสดง');
-  await page.click('#resetBtn');
-  await (await page.$('#sec-facility .heat-wrap')).screenshot({ path: path.join(shots, 'heat.png') });
-  await go('tracking');
-  await page.click('details[data-tid="cMon"] summary'); await page.click('[data-freq="week"]');
-  check(!(await page.locator('details[data-tid="cMon"]').getAttribute('open') !== null), 'ซ่อนตารางแล้วยังซ่อนอยู่หลังเปลี่ยนมุมมอง');
-  await page.click('[data-freq="day"]');
+  const all = ds.units.filter(u => u.in_source);
+  const table = page.locator('#sec-perf table.heat'), dayWant = ds.dates.map((_, k) => sum(src.map(u => u.d[k])));
+  const foot = await nums('#sec-perf table.heat tfoot td');
+  check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 1 && foot[0] === sum(dayWant) && foot.slice(1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
+  check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody td.sumcol')) === sum(dayWant), 'ปฏิทิน: ครบทุกหน่วย คอลัมน์รวมบวกได้ยอดอำเภอ');
+  const rows = await csvRows('tHeat');
+  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r.split('","').length === ds.dates.length + 2), 'ส่งออกปฏิทินครบทุกวันและมีแถวรวม');
+  check(await page.locator('.filterbar').isHidden(), 'แท็บปฏิทินย่อแถบตัวกรองไว้');
+  await page.screenshot({ path: path.join(shots, 'perf.png') });
+  await page.click('#fbToggle');
+  check(await page.locator('.filterbar').isVisible() && await page.locator('#fStatus').isVisible(), 'กดปุ่มแสดงตัวกรองได้');
+  await page.click('#fbToggle');
+  await go('facility');
+  check(await page.locator('#sec-facility table.heat').count() === 0, 'ย้ายปฏิทินออกจากแท็บหน่วยบริการแล้ว');
+  await go('monitor');
+  await page.click('details[data-tid="cCum"] summary'); await go('facility'); await go('monitor');
+  check((await page.locator('details[data-tid="cCum"]').getAttribute('open')) === null, 'ซ่อนตารางแล้วยังซ่อนอยู่เมื่อกลับมาที่แท็บ');
   await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวดหลังเพิ่มตาราง');
   await go('onepage');
   const fits = () => page.evaluate(() => Array.from(document.querySelectorAll('#onepage, #onepage .op-card')).filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => e.id || e.querySelector('h4').textContent));
@@ -210,6 +181,24 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.setViewportSize({ width: 390, height: 800 });
   for (const t of tabs) { await go(t); check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'มือถือไม่ล้นแนวนอน ' + t); }
   await go('monitor'); await page.screenshot({ path: path.join(shots, 'mobile.png') });
+  // เลือกเดือน: เลื่อนวันที่ของ fixture ให้คร่อม 2 เดือน (เฉพาะในการทดสอบ)
+  const shift = s => s && new Date(Date.parse(s + 'T00:00:00Z') - 10 * 864e5).toISOString().slice(0, 10);
+  served = { ...ds, dates: ds.dates.map(shift), end: shift(ds.end), partial_date: shift(ds.partial_date) };
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => { localStorage.clear(); location.hash = 'perf'; }); await page.reload(); await page.waitForSelector('#sec-perf table.heat');
+  check(await page.locator('.f-range').isHidden() && (await page.locator('#vMonth option').allTextContents()).join('|') === 'ธันวาคม 2569|พฤศจิกายน 2569', 'แท็บปฏิทินเลือกเดือน พ.ศ. แทนช่วงวันที่ เริ่มที่เดือนล่าสุด');
+  for (const m of ['2026-11', '2026-12']) {
+    await page.selectOption('#vMonth', m);
+    const days = served.dates.map((d, i) => d.startsWith(m) ? i : -1).filter(i => i >= 0), want = days.map(i => sum(src.map(u => u.d[i])));
+    const f = (await page.locator('#sec-perf table.heat tfoot td').allTextContents()).map(v => Number(v.replace(/[^\d]/g, '') || 0));
+    check(f.length === days.length + 1 && f[0] === sum(want) && f.slice(1).join() === want.join(), 'เดือน ' + m + ': แสดงเฉพาะ ' + days.length + ' วันของเดือนนั้น ยอดรวมตรง');
+  }
+  await page.selectOption('#vMonth', '2026-11');
+  check((await csvRows('tHeat')).some(r => r === '"เดือน","พฤศจิกายน 2569"'), 'ไฟล์ส่งออกระบุเดือนที่เลือก');
+  await page.screenshot({ path: path.join(shots, 'perf-month.png'), fullPage: true });
+  await go('monitor');
+  check(await page.locator('.f-range').isVisible(), 'แท็บอื่นยังเลือกช่วงวันที่ได้');
+  served = ds;
   primaryDown = true;
   await page.click('#refreshBtn'); await page.waitForTimeout(800);
   check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');
