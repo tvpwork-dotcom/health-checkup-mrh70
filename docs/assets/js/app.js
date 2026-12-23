@@ -691,23 +691,45 @@
   }
 
   // ------------------------------------------------------------ 6 หน่วยบริการ
+  /** ช่วงสีของปฏิทิน: สีเดียวไล่อ่อนไปเข้ม ใช้ช่วงคงที่ เพื่อให้เทียบข้ามวันและข้ามตารางได้ */
+  var HEAT_BINS = [[1, '1–4'], [5, '5–19'], [20, '20–49'], [50, '50–99'], [100, '100 ขึ้นไป']];
+  function heatLevel(v) { var l = 0; HEAT_BINS.forEach(function (b, i) { if (v >= b[0]) l = i + 1; }); return l; }
+  /** ยอดรายวันของแต่ละหน่วย (ตามสถานะที่เลือก) พร้อมยอดรวมรายหน่วยและยอดรวมรายวัน; หน่วยที่ไม่มีข้อมูลไม่นับเป็นศูนย์ */
+  function heatData(list, idx) {
+    var add = function (a) { return a.length ? C.sum(a) : null; };
+    var rows = list.map(function (x) {
+      var d = D.daily(x.u, S.status);
+      return { name: x.u.name, values: idx.map(function (i) { return d ? d[i] : null; }), total: d ? C.sum(d.slice(S.i0, S.i1 + 1)) : null };
+    });
+    var has = rows.filter(function (r) { return r.total !== null; });
+    return {
+      rows: rows,
+      day: idx.map(function (_, k) { return add(has.map(function (r) { return r.values[k]; })); }),
+      total: add(has.map(function (r) { return r.total; })),
+      label: list.length === MD.units.length ? 'รวมทั้งอำเภอ' : 'รวมหน่วยที่แสดง'
+    };
+  }
   function heat(list) {
     var from = Math.max(S.i0, S.i1 - 30);
     var idx = [];
     for (var i = from; i <= S.i1; i++) idx.push(i);
-    var series = list.map(function (x) { return D.daily(x.u, S.status); });
-    var max = 0;
-    series.forEach(function (d) { if (d) idx.forEach(function (i) { if (d[i] > max) max = d[i]; }); });
-    var head = '<tr><th class="name">หน่วยบริการ</th>' + idx.map(function (i) { return '<th title="' + esc(D.dateFull(DS.dates[i])) + '">' + Number(DS.dates[i].slice(8)) + '<small class="th-my">' + esc(D.dateAxis(DS.dates[i]).replace(/^\d+ /, '')) + '</small></th>'; }).join('') + '</tr>';
-    var body = list.map(function (x, k) {
-      var d = series[k];
-      return '<tr><th class="name">' + esc(x.u.name) + '</th>' + idx.map(function (i) {
-        if (!d) return '<td style="background:#F1F5F9" title="ไม่มีข้อมูล">–</td>';
-        var v = d[i], a = v > 0 ? 0.15 + 0.85 * Math.log(1 + v) / Math.log(1 + max) : 0;
-        return '<td style="background:' + (v > 0 ? 'rgba(37,99,235,' + a.toFixed(2) + ')' : '#F8FAFC') + ';color:' + (a > 0.55 ? '#fff' : '#1E293B') + '" title="' + esc(x.u.name + ' · ' + D.dateFull(DS.dates[i]) + ' · ' + n0(v) + ' คน') + '">' + (v > 0 ? n0(v) : '') + '</td>';
+    var h = heatData(list, idx);
+    var weekend = function (i) { var w = new Date(DS.dates[i] + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? ' we' : ''; };
+    var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">รวมช่วง<small class="th-my">ที่เลือก</small></th>' + idx.map(function (i) { return '<th class="d' + weekend(i) + '" title="' + esc(D.dateFull(DS.dates[i])) + '">' + Number(DS.dates[i].slice(8)) + '<small class="th-my">' + esc(D.dateAxis(DS.dates[i]).replace(/^\d+ /, '')) + (DS.dates[i] === DS.partial_date ? ' *' : '') + '</small></th>'; }).join('') + '</tr>';
+    var body = h.rows.map(function (r) {
+      return '<tr><th class="name">' + esc(r.name) + '</th><td class="sumcol">' + (r.total === null ? 'N/A' : n0(r.total)) + '</td>' + idx.map(function (i, k) {
+        var v = r.values[k];
+        if (v === null) return '<td class="na" title="ไม่มีข้อมูล">–</td>';
+        return '<td class="l' + heatLevel(v) + '" title="' + esc(r.name + ' · ' + D.dateFull(DS.dates[i]) + ' · ' + n0(v) + ' คน') + '">' + (v > 0 ? n0(v) : '') + '</td>';
       }).join('') + '</tr>';
     }).join('');
-    return '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div><p class="method">ตัวเลขบนหัวตาราง = วันที่ · สีเข้ม = จำนวนมาก · ช่องว่าง = 0 · ขีด = ไม่มีข้อมูล · แสดงไม่เกิน 31 วันล่าสุดของช่วงที่เลือก</p>';
+    var foot = '<tr class="total"><th class="name">' + h.label + '</th><td class="sumcol">' + (h.total === null ? 'N/A' : n0(h.total)) + '</td>' + idx.map(function (i, k) {
+      var v = h.day[k];
+      return '<td title="' + esc(h.label + ' · ' + D.dateFull(DS.dates[i]) + (v === null ? ' · ไม่มีข้อมูล' : ' · ' + n0(v) + ' คน')) + '">' + (v === null ? '–' : n0(v)) + '</td>';
+    }).join('') + '</tr>';
+    var legend = '<div class="heat-legend"><span class="lg-title">จำนวนคนต่อวัน</span><span><i class="l0"></i>0</span>' + HEAT_BINS.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
+    var partial = idx.some(function (i) { return DS.dates[i] === DS.partial_date; });
+    return legend + '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div><p class="method">หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * วันที่ยังไม่จบวัน' : '') + (S.i1 - S.i0 > 30 ? ' · แสดง 31 วันล่าสุดของช่วงที่เลือก ส่วนคอลัมน์รวมนับทั้งช่วง' : '') + '</p>';
   }
   function renderFacility() {
     var all = D.facilities(MD, flt()), q = view.search.trim().toLowerCase();
@@ -744,7 +766,9 @@
     }
     var dayIdx = [];
     for (var k = S.i0; k <= S.i1; k++) dayIdx.push(k);
-    tables.tHeat = { title: 'ปฏิทินรายวัน', cols: [T('หน่วยบริการ')].concat(dayIdx.map(function (i) { return N(D.dateShort(DS.dates[i])); })), rows: list.map(function (x) { var d = D.daily(x.u, S.status); return [x.u.name].concat(dayIdx.map(function (i) { return d ? d[i] : null; })); }) };
+    var all_ = heatData(list, dayIdx);
+    tables.tHeat = { title: 'ปฏิทินรายวัน', cols: [T('หน่วยบริการ'), N('รวมช่วงที่เลือก')].concat(dayIdx.map(function (i) { return N(D.dateShort(DS.dates[i])); })),
+      rows: all_.rows.map(function (r) { return [r.name, r.total].concat(r.values); }).concat([[all_.label, all_.total].concat(all_.day)]) };
     h += card('purple', 'col-12', 'ปฏิทินการลงทะเบียนรายวัน', '', list.length ? exportBar('tHeat', 'ข้อมูลปฏิทิน (ครบทุกวันในช่วงที่เลือก)') + heat(list) : '<div class="state-box">ไม่มีหน่วยบริการตามตัวกรอง</div>');
     var bars = list.filter(function (x) { return x.m.value !== null && x.m.value > 0; });
     h += card('teal', 'col-12', 'ยอดรายหน่วยบริการ', '', chart('cF1', { horizontal: true, labels: bars.map(function (x) { return x.u.name; }), datasets: [{ label: measureText(), data: bars.map(function (x) { return x.m.value; }), color: COLOR.base }] }));
