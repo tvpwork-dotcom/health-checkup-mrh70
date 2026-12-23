@@ -99,3 +99,5 @@ details.data .table-wrap{max-height:300px;overflow:auto}
 .onepage .op-kpis .kpi:nth-child(1){border-top-color:#2563EB}.onepage .op-kpis .kpi:nth-child(1) .kpi-value{color:#2563EB}
 .onepage .op-kpis .kpi:nth-child(2){border-top-color:#10B981}.onepage .op-kpis .kpi:nth-child(2) .kpi-value{color:#047857}
 .onepage .op-kpis .kpi:nth-child(3){border-top-color:#EF4444}.onepage .op-kpis .kpi:nth-child(3) .kpi-value{color:#B91C1C}
+.range select{flex:1;min-width:0;height:40px;padding:6px 8px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;color:var(--text-dark);font:inherit;font-size:.9rem}
+.heat th .th-my{display:block;font-size:.6rem;font-weight:600;white-space:nowrap}

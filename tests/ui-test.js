@@ -44,7 +44,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const dl = async (sel, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); const p = path.join(shots, d.suggestedFilename()); await d.saveAs(p); check(fs.statSync(p).size > 100, name); return p; };
   await go('monitor');
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.total))), 'ยอดแม่สะเรียงตรงกับไฟล์ข้อมูล ' + sum(src.map(u => u.total)));
-  await page.fill('#fStart', ds.dates[15]); await page.fill('#fEnd', ds.dates[21]); await page.dispatchEvent('#fEnd', 'change');
+  await page.selectOption('#fStart', ds.dates[15]); await page.selectOption('#fEnd', ds.dates[21]);
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => sum(u.d.slice(15, 22))))), 'กรองช่วงวันที่ 16–22 ได้ยอดตรง');
   await go('demography');
   check((await page.textContent('#content')).includes('ไม่มีข้อมูลอายุ'), 'ช่วงวันที่บางส่วนไม่แสดงอายุ/เพศ');
@@ -53,7 +53,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.cancelled))), 'กรองสถานะยกเลิก');
   for (const t of tabs) { await go(t); if (/undefined|NaN|Infinity/.test(await page.textContent('#content'))) check(false, 'สถานะยกเลิก แท็บ ' + t); }
   await page.click('#resetBtn');
-  await page.fill('#fStart', ds.dates[0]); await page.fill('#fEnd', ds.dates[2]); await page.dispatchEvent('#fEnd', 'change');
+  await page.selectOption('#fStart', ds.dates[0]); await page.selectOption('#fEnd', ds.dates[2]);
   for (const t of tabs) { await go(t); const txt = await page.textContent('#content'); check(!/undefined|NaN|Infinity/.test(txt), 'ช่วงที่ยอดเป็นศูนย์ แท็บ ' + t); }
   await page.click('#resetBtn');
   await go('facility');
@@ -103,6 +103,20 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
   await dl('[data-x="xlsx:tMon"]', 'ส่งออกตารางติดตาม');
   await page.click('#resetBtn');
+  // วันที่ทุกจุดต้องเป็น วัน เดือน ปี พ.ศ.
+  const badDate = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|20[2-3]\d(?![\d-])|\d (ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)(?! ?\d{2})/;
+  for (const t of tabs) {
+    await go(t);
+    const bad = await page.evaluate(src => {
+      const re = new RegExp(src);
+      const texts = document.body.innerText.split('\n');
+      document.querySelectorAll('#content canvas').forEach(c => { const ch = window.Chart.getChart(c); if (ch) texts.push(...ch.data.labels.map(String)); });
+      document.querySelectorAll('#content [title]').forEach(e => texts.push(e.title));
+      return texts.filter(x => re.test(x)).slice(0, 3);
+    }, badDate.source);
+    check(bad.length === 0, 'แท็บ ' + t + ' วันที่เป็น วัน เดือน ปี พ.ศ. ' + bad.join(' | '));
+  }
+  check((await page.locator('#fStart option:checked').textContent()) === '1 ธันวาคม 2569', 'ช่องเลือกวันที่แสดงเป็น พ.ศ.');
   // สรุป 3 ยอด ทุกแท็บ ทั้งอำเภอและจังหวัด
   const prov = { total: sum(ds.units.filter(u => u.in_source).map(u => u.total)), cancelled: sum(ds.units.filter(u => u.in_source).map(u => u.cancelled)) };
   const mine = { total: sum(src.map(u => u.total)), cancelled: sum(src.map(u => u.cancelled)) };
@@ -133,7 +147,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
   await go('tracking');
   let rowsCsv = await csvRows('cMon');
-  check(rowsCsv.filter(r => /^"\d+ ธ\.ค\./.test(r)).length === ds.dates.length, 'ตารางกราฟแนวโน้มส่งออกครบทุกวัน');
+  check(rowsCsv.filter(r => /^"\d+ ธ\.ค\. 2569/.test(r)).length === ds.dates.length, 'ตารางกราฟแนวโน้มส่งออกครบทุกวัน');
   check((await csvRows('tStat')).filter(r => msr.some(u => r.startsWith('"' + u.code + '"'))).length === msr.length, 'ตารางสถานะส่งออกครบ ' + msr.length + ' แห่ง');
   await go('facility');
   rowsCsv = await csvRows('tHeat');

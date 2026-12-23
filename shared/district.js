@@ -48,6 +48,24 @@ var HCDistrict = (function () {
     };
   }
 
+  // ------------------------------------------------------------ รูปแบบวันที่: วัน เดือน ปี พ.ศ.
+  var MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  /** 23 ธันวาคม 2569 (ข้อความและหัวเรื่อง) */
+  function dateFull(iso) { return iso ? Number(iso.slice(8, 10)) + ' ' + MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + (Number(iso.slice(0, 4)) + 543) : '–'; }
+  /** 23 ธ.ค. 2569 (ตารางและการ์ดแคบ) */
+  function dateShort(iso) { return C.thaiDate(iso); }
+  /** 23 ธ.ค. 69 (แกนกราฟ) */
+  function dateAxis(iso) { return iso ? C.thaiDate(iso, true) + ' ' + String(Number(iso.slice(0, 4)) + 543).slice(2) : '–'; }
+  /** เปลี่ยนปีย่อบนป้ายแกนกราฟเป็นปีเต็ม สำหรับตารางและข้อความ */
+  function longYear(label) { return String(label).replace(/((?:ค|พ|ย)\.) (\d{2})(?!\d)/g, '$1 25$2'); }
+  /** 23 ธันวาคม 2569 13:25 น. (เวลาไทย) */
+  function dateTimeFull(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN;
+    if (!isFinite(t)) return '–';
+    var s = new Date(t + 7 * 3600000).toISOString();
+    return dateFull(s) + ' ' + s.slice(11, 16) + ' น.';
+  }
+
   /** ดัชนีวันสุดท้ายที่จบวันแล้ว ภายในช่วงที่เลือก */
   function lastClosed(ds, i1) { return ds.partial_date && ds.dates[i1] === ds.partial_date ? i1 - 1 : i1; }
   function daily(e, status) {
@@ -101,7 +119,7 @@ var HCDistrict = (function () {
       p.days = p.to - p.from + 1;
       p.partial = p.days < full || (!!ds.partial_date && ds.dates.indexOf(ds.partial_date) >= p.from && ds.dates.indexOf(ds.partial_date) <= p.to);
       var a = ds.dates[p.from], b = ds.dates[p.to];
-      p.label = mode === 'month' ? C.thaiDate(a).replace(/^\d+ /, '') : mode === 'week' && a !== b ? Number(a.slice(8)) + (a.slice(0, 7) === b.slice(0, 7) ? '' : ' ' + C.thaiDate(a, true).replace(/^\d+ /, '')) + '–' + C.thaiDate(b, true) : C.thaiDate(a, true);
+      p.label = mode === 'month' ? dateFull(a).replace(/^\d+ /, '') : mode === 'week' && a !== b ? (a.slice(0, 7) === b.slice(0, 7) ? String(Number(a.slice(8))) : dateAxis(a)) + '–' + dateAxis(b) : dateAxis(a);
     });
     return out;
   }
@@ -207,6 +225,7 @@ var HCDistrict = (function () {
   }
 
   return {
+    dateFull: dateFull, dateShort: dateShort, dateAxis: dateAxis, longYear: longYear, dateTimeFull: dateTimeFull,
     NAME: NAME, REGION_DISTRICTS: REGION_DISTRICTS, STATE_LABEL: STATE_LABEL,
     model: model, scale: scale, week: week, lastClosed: lastClosed, daily: daily, isFull: isFull,
     periods: periods, unitPeriods: unitPeriods, ageParts: ageParts, genderParts: genderParts, perUnit: perUnit,
