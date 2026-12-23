@@ -36,6 +36,13 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     check(!/undefined|NaN|\[object|Infinity/.test(await page.textContent('#content')), 'แท็บ ' + t + ' แสดงผลไม่มี undefined/NaN');
     await page.screenshot({ path: path.join(shots, t + '.png'), fullPage: true });
   }
+  const pick = async (id, date) => { await page.click('#' + id + 'Btn'); await page.click('#' + id + 'Pop [data-date="' + date + '"]'); };
+  await go('monitor');
+  await page.click('#fStartBtn');
+  check((await page.locator('#fStartPop .dp-title').textContent()) === 'ธันวาคม 2569' && await page.locator('#fStartPop .dp-day:not([disabled])').count() === ds.dates.length, 'ปฏิทินแสดงเดือนและปี พ.ศ. เลือกได้เฉพาะวันที่มีข้อมูล');
+  await page.screenshot({ path: path.join(shots, 'datepicker.png') });
+  await page.keyboard.press('Escape');
+  check(await page.locator('#fStartPop').isHidden(), 'กด Esc ปิดปฏิทิน');
   const msr = ds.units.filter(u => u.district === 'แม่สะเรียง');
   const src = msr.filter(u => u.in_source);
   const sum = a => a.reduce((x, y) => x + y, 0);
@@ -44,7 +51,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const dl = async (sel, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); const p = path.join(shots, d.suggestedFilename()); await d.saveAs(p); check(fs.statSync(p).size > 100, name); return p; };
   await go('monitor');
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.total))), 'ยอดแม่สะเรียงตรงกับไฟล์ข้อมูล ' + sum(src.map(u => u.total)));
-  await page.selectOption('#fStart', ds.dates[15]); await page.selectOption('#fEnd', ds.dates[21]);
+  await pick('fStart', ds.dates[15]); await pick('fEnd', ds.dates[21]);
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => sum(u.d.slice(15, 22))))), 'กรองช่วงวันที่ 16–22 ได้ยอดตรง');
   await go('demography');
   check((await page.textContent('#content')).includes('ไม่มีข้อมูลอายุ'), 'ช่วงวันที่บางส่วนไม่แสดงอายุ/เพศ');
@@ -53,7 +60,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await kpi('ลงทะเบียนในช่วงที่เลือก') === fmt(sum(src.map(u => u.cancelled))), 'กรองสถานะยกเลิก');
   for (const t of tabs) { await go(t); if (/undefined|NaN|Infinity/.test(await page.textContent('#content'))) check(false, 'สถานะยกเลิก แท็บ ' + t); }
   await page.click('#resetBtn');
-  await page.selectOption('#fStart', ds.dates[0]); await page.selectOption('#fEnd', ds.dates[2]);
+  await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);
   for (const t of tabs) { await go(t); const txt = await page.textContent('#content'); check(!/undefined|NaN|Infinity/.test(txt), 'ช่วงที่ยอดเป็นศูนย์ แท็บ ' + t); }
   await page.click('#resetBtn');
   await go('facility');
@@ -116,18 +123,18 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     }, badDate.source);
     check(bad.length === 0, 'แท็บ ' + t + ' วันที่เป็น วัน เดือน ปี พ.ศ. ' + bad.join(' | '));
   }
-  check((await page.locator('#fStart option:checked').textContent()) === '1 ธันวาคม 2569', 'ช่องเลือกวันที่แสดงเป็น พ.ศ.');
+  check((await page.locator('#fStartBtn').textContent()).trim() === '1 ธันวาคม 2569', 'ช่องเลือกวันที่แสดงเป็น พ.ศ.');
   // สรุป 3 ยอด ทุกแท็บ ทั้งอำเภอและจังหวัด
   const prov = { total: sum(ds.units.filter(u => u.in_source).map(u => u.total)), cancelled: sum(ds.units.filter(u => u.in_source).map(u => u.cancelled)) };
   const mine = { total: sum(src.map(u => u.total)), cancelled: sum(src.map(u => u.cancelled)) };
   const want = [mine.total, mine.total - mine.cancelled, mine.cancelled, prov.total, prov.total - prov.cancelled, prov.cancelled].map(fmt).join('|');
   for (const t of tabs.filter(t => t !== 'onepage')) {
     await go(t);
-    check((await page.locator('.tri-nums b').allTextContents()).join('|') === want, 'แท็บ ' + t + ' สรุป 3 ยอดอำเภอและจังหวัดตรงกับข้อมูล');
+    check((await page.locator('.tri-nums b, .tri-cmp b').allTextContents()).join('|') === want, 'แท็บ ' + t + ' สรุป 3 ยอดอำเภอและจังหวัดตรงกับข้อมูล');
   }
   await go('monitor');
   await page.selectOption('#fStatus', 'cancelled');
-  check((await page.locator('.tri-nums b').allTextContents()).join('|') === want, 'สรุป 3 ยอดไม่เปลี่ยนตามตัวกรองสถานะ');
+  check((await page.locator('.tri-nums b, .tri-cmp b').allTextContents()).join('|') === want, 'สรุป 3 ยอดไม่เปลี่ยนตามตัวกรองสถานะ');
   await page.click('#resetBtn');
   await go('onepage');
   const op = await page.locator('#onepage .op-kpis .kpi-value').allTextContents();

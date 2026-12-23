@@ -61,6 +61,7 @@
     var days = d.map(function (x) { return opt(x, D.dateFull(x), false); }).join('');
     $('fStart').innerHTML = days; $('fEnd').innerHTML = days;
     $('fStart').value = d[S.i0]; $('fEnd').value = d[S.i1];
+    if (window.HCDatePicker) window.HCDatePicker.refresh();
     $('fStatus').innerHTML = Object.keys(C.STATUS_LABEL).map(function (k) { return opt(k, C.STATUS_LABEL[k], S.status === k); }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('[data-range]'), function (b) {
       var last = d.length - 1, on = S.i1 === last && S.i0 === rangeStart(b.dataset.range);
@@ -249,17 +250,16 @@
     };
   }
   function tripleBand() {
-    var boxes = tripleList().map(function (x) {
-      var m = x.m, ok = m.total > 0 && m.cancelled !== null;
-      return '<div class="tri"><div class="tri-name">' + esc(x.name) + '</div><div class="tri-nums">' +
-        '<div class="tri-total"><span>' + TRI[0] + '</span><b>' + n0(m.total) + '</b></div><i>=</i>' +
-        '<div class="tri-active"><span>' + TRI[1] + '</span><b>' + n0(m.active) + '</b><em>' + p1(C.pct(m.active, m.total)) + '</em></div><i>+</i>' +
-        '<div class="tri-cancel"><span>' + TRI[2] + '</span><b>' + n0(m.cancelled) + '</b><em>' + p1(m.cancelRate) + '</em></div></div>' +
-        '<div class="tri-bar" aria-hidden="true">' + (ok ? '<i class="a" style="width:' + (m.active / m.total * 100) + '%"></i><i class="c" style="width:' + (m.cancelled / m.total * 100) + '%"></i>' : '') + '</div></div>';
-    }).join('');
+    var list = tripleList(), m = list[0].m, p = list[1].m, ok = m.total > 0 && m.cancelled !== null;
+    var box = '<div class="tri"><div class="tri-nums">' +
+      '<div class="tri-total"><span>' + TRI[0] + '</span><b>' + n0(m.total) + '</b></div><i>=</i>' +
+      '<div class="tri-active"><span>' + TRI[1] + '</span><b>' + n0(m.active) + '</b><em>' + p1(C.pct(m.active, m.total)) + '</em></div><i>+</i>' +
+      '<div class="tri-cancel"><span>' + TRI[2] + '</span><b>' + n0(m.cancelled) + '</b><em>' + p1(m.cancelRate) + '</em></div></div>' +
+      '<div class="tri-bar" aria-hidden="true">' + (ok ? '<i class="a" style="width:' + (m.active / m.total * 100) + '%"></i><i class="c" style="width:' + (m.cancelled / m.total * 100) + '%"></i>' : '') + '</div></div>';
+    var cmp = '<div class="tri-cmp">เทียบ' + esc(list[1].name) + ': ' + TRI[0] + ' <b class="t">' + n0(p.total) + '</b> · ' + TRI[1] + ' <b class="a">' + n0(p.active) + '</b> (' + p1(C.pct(p.active, p.total)) + ') · ' + TRI[2] + ' <b class="c">' + n0(p.cancelled) + '</b> (' + p1(p.cancelRate) + ')</div>';
     var t = tripleTable(), block = dataBlock('tTriple', t.cols, t.rows, true);
     tables.tTriple.title = 'สรุป 3 ยอด';
-    return '<div class="tri-wrap"><div class="tri-head">สรุปยอดตามช่วงวันที่ ' + esc(rangeText()) + ' (หน่วย: คน)</div><div class="tri-grid">' + boxes + '</div>' + block + '</div>';
+    return '<div class="tri-wrap"><div class="tri-head">สรุป 3 ยอด อำเภอแม่สะเรียง <small>' + esc(rangeText()) + ' · หน่วย: คน</small></div>' + box + cmp + block + '</div>';
   }
   function title(t) {
     var tab = TABS.filter(function (x) { return x[0] === tabId(); })[0];
@@ -876,6 +876,7 @@
       window.Chart.defaults.color = '#475569';
     }
     [['adminUrl', 'adminLink'], ['provinceUrl', 'provinceLink']].forEach(function (p) { if (CFG[p[0]] && /^https:\/\//.test(CFG[p[0]])) { $(p[1]).href = CFG[p[0]]; $(p[1]).hidden = false; } });
+    if (window.HCDatePicker) { window.HCDatePicker.attach('fStart'); window.HCDatePicker.attach('fEnd'); }
     window.addEventListener('hashchange', function () { if (DS) { render(); window.scrollTo(0, 0); } });
     ['fStart', 'fEnd', 'fStatus'].forEach(function (id) { $(id).addEventListener('change', function () { if (DS) apply(); }); });
     document.querySelector('.quick').addEventListener('click', function (ev) {

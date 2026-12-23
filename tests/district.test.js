@@ -83,6 +83,6 @@ test('ไฟล์หน้าเว็บอ้างเลขรุ่นต�
   const html = fs.readFileSync(path.join(__dirname, '../docs/index.html'), 'utf8');
   const version = require('../package.json').version;
   const own = [...html.matchAll(/(?:src|href)="((?:assets\/|config\.js)[^"]*)"/g)].map(m => m[1]);
-  assert.strictEqual(own.length, 6);
+  assert.strictEqual(own.length, 7);
   own.forEach(u => assert.ok(u.endsWith('?v=' + version), u));
 });
