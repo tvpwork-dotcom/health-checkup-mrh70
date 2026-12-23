@@ -165,6 +165,7 @@
     });
     var value = { beginAtZero: true, grace: cfg.stacked ? 0 : '12%', grid: { color: '#EEF2F7' } };
     var cat = { grid: { display: false } };
+    if (cfg.horizontal) cat.ticks = cfg.mini ? { autoSkip: false, font: { size: 10 } } : { autoSkip: false };
     charts[id] = new window.Chart(el, {
       type: cfg.type || 'bar',
       data: { labels: cfg.labels, datasets: sets },
@@ -227,9 +228,33 @@
     return '<div class="kpi"><i class="fa-solid ' + icon + ' kpi-ico"></i><div class="kpi-title">' + esc(title) + '</div><div class="kpi-value">' + value + '</div><div class="kpi-unit">' + esc(unit || '') + '</div>' + (extra || '') + '</div>';
   }
   function vs(row) { return '<span class="vs">' + against(row.base, row.prov.v, row.unit, 'เฉลี่ยจังหวัด') + '<br>' + against(row.base, row.reg.v, row.unit, 'เฉลี่ยเขต 1') + '</span>'; }
+  /** สรุป 3 ยอด (ก่อนหักยกเลิก = จริง + ยกเลิก) ของอำเภอและจังหวัด ตามช่วงวันที่ ไม่ขึ้นกับตัวกรองสถานะ */
+  var TRI = ['ลงทะเบียนก่อนหักยกเลิก', 'ลงทะเบียนจริง', 'ยกเลิก'];
+  function tripleList() {
+    return [['อำเภอแม่สะเรียง', MD.base], ['จังหวัดแม่ฮ่องสอน', MD.E.province]].map(function (x) { return { name: x[0], m: C.metrics(x[1], DS, flt()) }; });
+  }
+  function tripleTable() {
+    return {
+      cols: [T('พื้นที่'), N(TRI[0]), N(TRI[1]), N(TRI[2]), N('ร้อยละจริง', p1), N('ร้อยละยกเลิก', p1)],
+      rows: tripleList().map(function (x) { return [x.name, x.m.total, x.m.active, x.m.cancelled, C.pct(x.m.active, x.m.total), x.m.cancelRate]; })
+    };
+  }
+  function tripleBand() {
+    var boxes = tripleList().map(function (x) {
+      var m = x.m, ok = m.total > 0 && m.cancelled !== null;
+      return '<div class="tri"><div class="tri-name">' + esc(x.name) + '</div><div class="tri-nums">' +
+        '<div class="tri-total"><span>' + TRI[0] + '</span><b>' + n0(m.total) + '</b></div><i>=</i>' +
+        '<div class="tri-active"><span>' + TRI[1] + '</span><b>' + n0(m.active) + '</b><em>' + p1(C.pct(m.active, m.total)) + '</em></div><i>+</i>' +
+        '<div class="tri-cancel"><span>' + TRI[2] + '</span><b>' + n0(m.cancelled) + '</b><em>' + p1(m.cancelRate) + '</em></div></div>' +
+        '<div class="tri-bar" aria-hidden="true">' + (ok ? '<i class="a" style="width:' + (m.active / m.total * 100) + '%"></i><i class="c" style="width:' + (m.cancelled / m.total * 100) + '%"></i>' : '') + '</div></div>';
+    }).join('');
+    var t = tripleTable(), block = dataBlock('tTriple', t.cols, t.rows, true);
+    tables.tTriple.title = 'สรุป 3 ยอด';
+    return '<div class="tri-wrap"><div class="tri-head">สรุปยอดตามช่วงวันที่ ' + esc(rangeText()) + ' (หน่วย: คน)</div><div class="tri-grid">' + boxes + '</div>' + block + '</div>';
+  }
   function title(t) {
     var tab = TABS.filter(function (x) { return x[0] === tabId(); })[0];
-    return '<h2 class="section-title"><span class="title-ico"><i class="fa-solid ' + tab[2] + '"></i></span>' + esc(t) + '<small>' + esc(rangeText() + ' · ' + measureText()) + '</small></h2>';
+    return '<h2 class="section-title"><span class="title-ico"><i class="fa-solid ' + tab[2] + '"></i></span>' + esc(t) + '<small>' + esc(rangeText() + ' · ' + measureText()) + '</small></h2>' + (tabId() === 'onepage' ? '' : tripleBand());
   }
   function method() {
     return '<p class="method">วิธีเทียบ: เฉลี่ยต่ออำเภอ จังหวัด = ยอดจังหวัด ÷ ' + n0(MD.provDistricts) + ' อำเภอ · เฉลี่ยต่ออำเภอ เขต 1 = ยอดเขต ÷ ' + n0(MD.regionDistricts) + ' อำเภอ · ร้อยละและสัดส่วนคิดจากยอดรวมของพื้นที่นั้น · เป็นจำนวนคนที่ลงทะเบียน ไม่ใช่ความครอบคลุมประชากร</p>';
@@ -268,6 +293,7 @@
     if (by('quiet').length) out.push('มียอดในช่วงที่เลือกแต่ไม่มีการลงทะเบียนใน 7 วันเต็มล่าสุด ' + by('quiet').length + ' แห่ง: ' + names(by('quiet')));
     if (by('zero').length) out.push('ไม่มียอดในช่วงที่เลือก ' + by('zero').length + ' แห่ง: ' + names(by('zero')));
     if (by('nodata').length) out.push('ไม่มีข้อมูลในต้นทาง (ไม่นับเป็นศูนย์) ' + by('nodata').length + ' แห่ง: ' + names(by('nodata')));
+    out.push(tripleList().map(function (x) { return x.name + ' ก่อนหักยกเลิก ' + n0(x.m.total) + ' = จริง ' + n0(x.m.active) + ' + ยกเลิก ' + n0(x.m.cancelled) + ' (' + p1(x.m.cancelRate) + ')'; }).join(' · '));
     return out;
   }
 
@@ -289,6 +315,20 @@
     h += card('blue', 'col-12', 'สรุปสถานการณ์', '', analysis(facts()) + method());
     h += card('purple', 'col-6', 'จำนวนเทียบค่าเฉลี่ยต่ออำเภอ', '', chart('cOver', { labels: ['ในช่วงที่เลือก', '7 วันล่าสุด'], datasets: sets3(function (i) { return ['value', 'week'].map(function (k) { return [r[k].base, r[k].prov.v, r[k].reg.v][i]; }); }) }));
     h += card('orange', 'col-6', 'อัตราเทียบค่าเฉลี่ย (%)', '', chart('cRate', { unit: '%', labels: ['ยกเลิก', 'เพศหญิง', 'อายุ 60+', 'หน่วยมีลงทะเบียนใน 7 วัน'], datasets: sets3(function (i) { return ['cancelRate', 'female', 'elder', 'active7'].map(function (k) { return [r[k].base, r[k].prov.v, r[k].reg.v][i]; }); }) }));
+    var span = DS.dates.slice(S.i0, S.i1 + 1);
+    [['cDayMsr', 'อ.แม่สะเรียง', MD.base], ['cDayProv', 'จ.แม่ฮ่องสอน', MD.E.province]].forEach(function (x) {
+      var a = D.daily(x[2], 'active'), c = D.daily(x[2], 'cancelled'), tot = D.daily(x[2], 'total');
+      var cut = function (d) { return span.map(function (_, i) { return d ? d[S.i0 + i] : null; }); };
+      h += card('blue', 'col-12', x[1] + ': ลงทะเบียนจริงและยกเลิก รายวัน', rangeText(), chart(x[0], { stacked: true, x: 'วันที่', collapsed: true, labels: span.map(function (d) { return C.thaiDate(d, true); }),
+        datasets: [{ label: TRI[1], data: cut(a), color: '#10B981' }, { label: TRI[2], data: cut(c), color: '#EF4444' }],
+        tableSets: [{ label: TRI[0], data: cut(tot) }, { label: TRI[1], data: cut(a) }, { label: TRI[2], data: cut(c) }] }));
+    });
+    var three = function (list, get) { return ['total', 'active', 'cancelled'].map(function (k, i) { return { label: TRI[i], data: list.map(function (x) { return get(x)[k]; }), color: ['#2563EB', '#10B981', '#EF4444'][i] }; }); };
+    var byDist = D.districtRank(MD, flt()).map(function (x) { return { name: x.e.district, m: C.metrics(x.e, DS, flt()) }; });
+    var byUnit = MD.units.map(function (u) { return { name: u.name, m: C.metrics(u, DS, flt()) }; }).filter(function (x) { return x.m.total > 0; }).sort(function (a, b) { return b.m.total - a.m.total; });
+    var mOf = function (x) { return x.m; }, nameOf = function (x) { return x.name; };
+    h += card('purple', 'col-6', 'รายอำเภอ จ.แม่ฮ่องสอน: 3 ยอด', rangeText(), chart('cTriDist', { horizontal: true, x: 'อำเภอ', labels: byDist.map(nameOf), datasets: three(byDist, mOf) }));
+    h += card('green', 'col-6', 'รายหน่วยบริการ อ.แม่สะเรียง: 3 ยอด (เฉพาะหน่วยที่มียอด)', rangeText(), chart('cTriUnit', { horizontal: true, x: 'หน่วยบริการ', labels: byUnit.map(nameOf), datasets: three(byUnit, mOf) }));
     var t = trendData('cumulative');
     h += card('teal', 'col-12', 'ยอดสะสมในช่วงที่เลือก เทียบค่าเฉลี่ยต่ออำเภอ', '', chart('cCum', { x: 'วันที่', type: 'line', labels: t.labels, datasets: t.datasets }));
     return h + '</div>';
@@ -310,8 +350,11 @@
     var mini = function (t, id, cfg) { cfg.mini = true; cfg.height = 100; chart(id, cfg); return '<div class="op-card"><h4>' + esc(t) + '</h4><div class="chart-box"><canvas id="' + id + '" role="img" aria-label="' + esc(t) + '"></canvas></div></div>'; };
     var k = function (t, v, lines) { return '<div class="kpi"><div class="kpi-title">' + esc(t) + '</div><div class="kpi-value">' + v + '</div><div class="kpi-unit">' + lines + '</div></div>'; };
     var cmpLine = function (row) { return 'จังหวัด ' + fmtRow(row, row.prov.v) + ' · เขต ' + fmtRow(row, row.reg.v); };
+    var mine = C.metrics(MD.base, DS, f), prov = C.metrics(MD.E.province, DS, f), avg = C.metrics(MD.provAvg, DS, f), reg = C.metrics(MD.regAvg, DS, f);
+    var triRow = function (key) { return { unit: 'คน', base: mine[key], prov: { v: avg[key] }, reg: { v: reg[key] } }; };
+    var triLine = function (total, key) { return 'เฉลี่ย/อำเภอ ' + fmtRow(triRow(key), avg[key]) + ' · เขต ' + fmtRow(triRow(key), reg[key]) + '<br>ทั้งจังหวัด ' + n0(total); };
     var head = '<tr><th>ตัวชี้วัด</th><th>แม่สะเรียง</th><th>เฉลี่ยจังหวัด</th><th>เฉลี่ยเขต 1</th></tr>';
-    var body = [['ลงทะเบียนในช่วง', r.value], ['ลงทะเบียนจริง', r.active], ['7 วันล่าสุด', r.week], ['เฉลี่ยต่อวัน', r.avg], ['ร้อยละยกเลิก', r.cancelRate], ['% เปลี่ยน 7 วัน', r.weekChange], ['สัดส่วนเพศหญิง', r.female], ['สัดส่วนอายุ 60+', r.elder]].map(function (x) {
+    var body = [['ก่อนหักยกเลิก', triRow('total')], ['ลงทะเบียนจริง', triRow('active')], ['ยกเลิก', triRow('cancelled')], ['7 วันล่าสุด', r.week], ['เฉลี่ยต่อวัน', r.avg], ['ร้อยละยกเลิก', r.cancelRate], ['% เปลี่ยน 7 วัน', r.weekChange], ['สัดส่วนเพศหญิง', r.female], ['สัดส่วนอายุ 60+', r.elder]].map(function (x) {
       return '<tr><td>' + esc(x[0]) + '</td><td class="base-col">' + fmtRow(x[1], x[1].base) + '</td><td>' + fmtRow(x[1], x[1].prov.v) + '</td><td>' + fmtRow(x[1], x[1].reg.v) + '</td></tr>';
     }).join('');
     var t = trendData('cumulative');
@@ -326,25 +369,28 @@
     h += '<div class="op-stage"><div class="onepage ' + (view.layout === 'p169' ? '' : view.layout) + '" id="onepage">' +
       '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดต ' + esc(C.thaiDateTime(DS.published_at || DS.fetched_at)) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>วันสุดท้ายยังไม่จบวัน' : '') + '</div></div>' +
       '<div class="op-kpis">' +
-      k('ลงทะเบียนในช่วง', n0(r.value.base), cmpLine(r.value)) +
-      k('ลงทะเบียนจริง', n0(r.active.base), cmpLine(r.active)) +
+      k(TRI[0], n0(mine.total), triLine(prov.total, 'total')) +
+      k(TRI[1], n0(mine.active), triLine(prov.active, 'active')) +
+      k(TRI[2], n0(mine.cancelled) + ' <small>' + p1(mine.cancelRate) + '</small>', triLine(prov.cancelled, 'cancelled') + ' (' + p1(prov.cancelRate) + ')') +
       k('7 วันเต็มล่าสุด', n0(r.week.base), cmpLine(r.week)) +
-      k('ร้อยละยกเลิก', p1(r.cancelRate.base), cmpLine(r.cancelRate)) +
       k('อันดับในจังหวัด', (me && me.rank ? me.rank : 'N/A') + ' <small>/ ' + ranks.length + '</small>', 'เรียงตามจำนวน') +
       k('หน่วยมีลงทะเบียนใน 7 วัน', of('active').length + ' <small>/ ' + units.length + '</small>', 'จังหวัด ' + p1(r.active7.prov.v)) +
       '</div><div class="op-grid">' +
       '<div class="op-card"><h4>เทียบค่าเฉลี่ยต่ออำเภอ</h4><table class="op-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-      mini('7 อำเภอในจังหวัดแม่ฮ่องสอน', 'oD', { horizontal: true, labels: ranks.map(function (x) { return x.e.district; }), datasets: [{ label: 'คน', data: ranks.map(function (x) { return x.v; }), colors: ranks.map(function (x) { return x.e.district === D.NAME ? COLOR.base : COLOR.other; }) }] }) +
+      mini('7 อำเภอ: จริง + ยกเลิก = ก่อนหัก', 'oD', { horizontal: true, stacked: true, x: 'อำเภอ', labels: ranks.map(function (x) { return x.e.district; }), datasets: [{ label: TRI[1], data: ranks.map(function (x) { return C.metrics(x.e, DS, f).active; }), color: '#10B981' }, { label: TRI[2], data: ranks.map(function (x) { return C.metrics(x.e, DS, f).cancelled; }), color: '#EF4444' }],
+        tableSets: ['total', 'active', 'cancelled'].map(function (key, i) { return { label: TRI[i], data: ranks.map(function (x) { return C.metrics(x.e, DS, f)[key]; }) }; }) }) +
       mini('ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', 'oT', { type: 'line', labels: t.labels, datasets: t.datasets }) +
       mini('หน่วยบริการ 6 อันดับแรก', 'oU', { horizontal: true, labels: top.map(function (x) { return x.u.name; }), datasets: [{ label: 'คน', data: top.map(function (x) { return x.m.value; }), color: COLOR.base }] }) +
       (age[0] ? mini('สัดส่วนกลุ่มอายุ (%)', 'oA', { unit: '%', labels: C.AGES, datasets: sets3(function (i) { return C.AGES.map(function (_, a) { return age[i] ? age[i].share[a] : null; }); }) }) : '<div class="op-card"><h4>สัดส่วนกลุ่มอายุ</h4><p class="method">ต้นทางไม่มีข้อมูลอายุแยกรายวัน จึงแสดงเฉพาะทั้งช่วงข้อมูล</p></div>') +
       '<div class="op-card"><h4>ผลวิเคราะห์โดยสรุป</h4><ul>' + txt.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' +
       '<div class="op-f"><span><b>พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</b></span><span>แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข · เฉลี่ยต่ออำเภอ: จังหวัด ÷ ' + n0(MD.provDistricts) + ', เขต ÷ ' + n0(MD.regionDistricts) + '</span></div></div></div>';
-    var names = { oD: '7 อำเภอในจังหวัดแม่ฮ่องสอน', oT: 'ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', oU: 'หน่วยบริการ 6 อันดับแรก', oA: 'สัดส่วนกลุ่มอายุ (%)' };
+    var names = { tTriple: 'สรุป 3 ยอด อำเภอและจังหวัด', oD: '7 อำเภอในจังหวัดแม่ฮ่องสอน', oT: 'ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', oU: 'หน่วยบริการ 6 อันดับแรก', oA: 'สัดส่วนกลุ่มอายุ (%)' };
     var block = function (id, title, cols, rows, shut) { var out = '<h4 class="data-h">' + esc(title) + '</h4>' + dataBlock(id, cols, rows, shut); tables[id].title = title; return out; };
     var cmpRows = D.indicators(MD, f).map(function (x) { return [x.label, x.unit, x.base, x.prov.v, x.reg.v]; });
     var body2 = block('tOpCmp', 'ตัวเลขสรุปและค่าเฉลี่ยเปรียบเทียบ', [T('ตัวชี้วัด'), T('หน่วย'), N(BASE_LABEL), N(PROV_LABEL), N(REG_LABEL)], cmpRows);
-    Object.keys(names).forEach(function (id) { if (tables[id]) body2 += block(id, names[id], tables[id].cols, tables[id].rows, id === 'oT'); });
+    var tri = tripleTable();
+    body2 += block('tTriple', names.tTriple, tri.cols, tri.rows);
+    Object.keys(names).forEach(function (id) { if (id !== 'tTriple' && tables[id]) body2 += block(id, names[id], tables[id].cols, tables[id].rows, id === 'oT'); });
     var wrap = card('teal', 'col-12', 'ตารางข้อมูลของ One Page', '', body2);
     names.tOpCmp = 'ตัวเลขสรุปเทียบค่าเฉลี่ย';
     Object.keys(names).forEach(function (id) { if (tables[id]) tables[id].title = names[id]; });
@@ -356,7 +402,7 @@
     var units = D.facilities(MD, flt()).map(function (x) { return [x.u.code, x.u.name, D.STATE_LABEL[x.state], x.m.value, x.week.last, x.m.cancelRate]; });
     var sheet = function (name, cols, data) { return { name: name, rows: cells({ cols: cols.map(T), rows: data }) }; };
     writeBook([sheet('สรุปเทียบค่าเฉลี่ย', ['ตัวชี้วัด', 'หน่วย', BASE_LABEL, PROV_LABEL, REG_LABEL], rows), sheet('อำเภอ', ['อันดับ', 'อำเภอ', 'คน'], ranks), sheet('หน่วยบริการ', ['รหัส', 'หน่วยบริการ', 'สถานะติดตาม', 'ช่วงที่เลือก', '7 วันล่าสุด', '% ยกเลิก'], units)]
-      .concat(['oT', 'oU', 'oA'].filter(function (id) { return tables[id]; }).map(function (id) { return { name: tables[id].title, rows: cells(tables[id]) }; })), 'maesariang-onepage.xlsx');
+      .concat(['tTriple', 'oD', 'oT', 'oU', 'oA'].filter(function (id) { return tables[id]; }).map(function (id) { return { name: tables[id].title, rows: cells(tables[id]) }; })), 'maesariang-onepage.xlsx');
   }
   function exportOnepage(kind) {
     if (kind === 'xlsx') return onepageBook();
@@ -428,11 +474,13 @@
       var share = data.total ? (r.total === null ? null : r.total / data.total * 100) : null;
       var daily = D.daily(r.u, S.status), after = 0, newer = false;
       if (daily && w.end) for (var j = DS.dates.indexOf(w.end) + 1; j <= S.i1; j++) { after += daily[j]; newer = true; }
-      statRows.push([r.u.code, r.u.name, D.STATE_LABEL[x.state], r.total, share, w.last, w.prev, diff, newer ? after : null, x.lastDate ? C.thaiDate(x.lastDate, true) : null]);
+      var um = x.m;
+      statRows.push([r.u.code, r.u.name, D.STATE_LABEL[x.state], um.total, um.active, um.cancelled, r.total, share, w.last, w.prev, diff, newer ? after : null, x.lastDate ? C.thaiDate(x.lastDate, true) : null]);
       return '<button type="button" class="tile tile-' + x.state + (view.mu === r.u.id ? ' on' : '') + '" data-mu="' + r.u.id + '" aria-pressed="' + (view.mu === r.u.id) + '">' +
         '<span class="tile-name">' + esc(r.u.name) + '</span>' +
         '<span class="tile-num"><b>' + n0(r.total) + '</b> คน</span>' +
         '<span class="tile-bar"><i style="width:' + (r.total ? Math.max(3, r.total / maxTotal * 100) : 0) + '%"></i></span>' +
+        '<span class="tile-line tile-tri">ก่อนหัก <b>' + n0(um.total) + '</b> · จริง <b class="up">' + n0(um.active) + '</b> · ยกเลิก <b class="down">' + n0(um.cancelled) + '</b></span>' +
         '<span class="tile-line">สัดส่วน ' + (share === null ? 'N/A' : p1(share)) + '</span>' +
         '<span class="tile-line">7 วันเต็มล่าสุด ' + n0(w.last) + (diff === null ? '' : ' <em class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '▲ ' + n0(diff) : diff < 0 ? '▼ ' + n0(-diff) : 'เท่าเดิม') + '</em>') + '</span>' +
         (newer && after > 0 ? '<span class="tile-line tile-new">หลังจากนั้น (ระหว่างวัน) ' + n0(after) + ' คน</span>' : '') +
@@ -447,7 +495,7 @@
     h += '<div class="main-grid">';
     h += card('blue', 'col-12', 'ภาพรวมสถานะหน่วยบริการ (' + n0(facts.length) + ' แห่ง)', rangeText() + ' · ' + measureText() + (wkEnd ? ' · 7 วันเต็มล่าสุดสิ้นสุด ' + C.thaiDate(wkEnd, true) : ''),
       strip + tiles + '<p class="method">สถานะและสัญลักษณ์ ▲ ▼ คิดจาก 7 วันเต็มล่าสุด (ไม่รวมวันที่ยังไม่จบ) เทียบกับ 7 วันก่อนหน้า · กดที่หน่วยบริการเพื่อดูรายละเอียดเฉพาะหน่วย</p>' +
-      dataBlock('tStat', [T('รหัส'), T('หน่วยบริการ'), T('สถานะติดตาม'), N('ช่วงที่เลือก'), N('สัดส่วน (%)', p1), N('7 วันเต็มล่าสุด'), N('7 วันก่อนหน้า'), N('เปลี่ยนแปลง (คน)', signed), N('หลังจากนั้น (ระหว่างวัน)'), T('ลงทะเบียนล่าสุด')], statRows) + analysis(over));
+      dataBlock('tStat', [T('รหัส'), T('หน่วยบริการ'), T('สถานะติดตาม'), N(TRI[0]), N(TRI[1]), N(TRI[2]), N('ช่วงที่เลือก'), N('สัดส่วน (%)', p1), N('7 วันเต็มล่าสุด'), N('7 วันก่อนหน้า'), N('เปลี่ยนแปลง (คน)', signed), N('หลังจากนั้น (ระหว่างวัน)'), T('ลงทะเบียนล่าสุด')], statRows) + analysis(over));
 
     // ---------- รายละเอียด
     h += part('การวิเคราะห์รายละเอียด', one ? '<button type="button" class="source-btn no-print" data-mu="">ดูทุกหน่วยบริการ</button>' : '');
@@ -530,12 +578,13 @@
     h += card('pink', 'col-6', 'ค่าเฉลี่ยต่ออำเภอของจังหวัดในเขต 1 เทียบแม่สะเรียง', '', chart('cProv', { horizontal: true, height: 420, labels: pl.map(function (x) { return x.name; }), datasets: [{ label: 'คนต่ออำเภอ', data: pl.map(function (x) { return x.v; }), colors: pl.map(function (x) { return x.c; }) }] }));
     var dRows = ranks.map(function (x) {
       var m = C.metrics(x.e, DS, flt()), w = D.week(x.e, DS, flt());
-      return [x.rank, x.e.district, m.value, x.v === null || mine === null ? null : x.v - mine, C.pct(m.value, mine), w.last, w.change, m.cancelRate];
+      return [x.rank, x.e.district, m.total, m.active, m.cancelled, m.value, x.v === null || mine === null ? null : x.v - mine, C.pct(m.value, mine), w.last, w.change, m.cancelRate];
     });
-    h += card('teal', 'col-12', 'ตารางอำเภอ', '', table('tDist', 'อำเภอในจังหวัดแม่ฮ่องสอน', [N('อันดับ', n0), T('อำเภอ'), N('ช่วงที่เลือก'), N('ต่างจากฐาน', signed), N('ดัชนี (ฐาน=100)', n0), N('7 วันล่าสุด'), N('% เปลี่ยน 7 วัน', sgp), N('% ยกเลิก', p1)], dRows,
+    h += card('teal', 'col-12', 'ตารางอำเภอ', '', table('tDist', 'อำเภอในจังหวัดแม่ฮ่องสอน', [N('อันดับ', n0), T('อำเภอ'), N(TRI[0]), N(TRI[1]), N(TRI[2]), N('ช่วงที่เลือก'), N('ต่างจากฐาน', signed), N('ดัชนี (ฐาน=100)', n0), N('7 วันล่าสุด'), N('% เปลี่ยน 7 วัน', sgp), N('% ยกเลิก', p1)], dRows,
       { rowClass: function (i) { return ranks[i].e.district === D.NAME ? 'base' : ''; } }));
-    var pRows = prov.map(function (x) { return [x.rank, x.p.name, x.p.districts, x.p.total, x.p.avg, x.p.avg === null || mine === null ? null : x.p.avg - mine, C.pct(x.p.avg, mine)]; });
-    h += card('green', 'col-12', 'ตารางจังหวัดในเขตสุขภาพที่ 1 (เรียงตามค่าเฉลี่ยต่ออำเภอ)', '', table('tProv', 'จังหวัดในเขต 1', [N('อันดับ', n0), T('จังหวัด'), N('อำเภอ', n0), N('ยอดจังหวัด', n0), N('เฉลี่ยต่ออำเภอ', n1), N('ต่างจากฐาน', signed), N('ดัชนี (ฐาน=100)', n0)], pRows,
+    var provs = [MD.E.province].concat(MD.E.provinces);
+    var pRows = prov.map(function (x) { var m = C.metrics(provs.filter(function (e) { return e.id === x.p.id; })[0], DS, flt()); return [x.rank, x.p.name, x.p.districts, m.total, m.active, m.cancelled, x.p.total, x.p.avg, x.p.avg === null || mine === null ? null : x.p.avg - mine, C.pct(x.p.avg, mine)]; });
+    h += card('green', 'col-12', 'ตารางจังหวัดในเขตสุขภาพที่ 1 (เรียงตามค่าเฉลี่ยต่ออำเภอ)', '', table('tProv', 'จังหวัดในเขต 1', [N('อันดับ', n0), T('จังหวัด'), N('อำเภอ', n0), N(TRI[0]), N(TRI[1]), N(TRI[2]), N('ยอดจังหวัด', n0), N('เฉลี่ยต่ออำเภอ', n1), N('ต่างจากฐาน', signed), N('ดัชนี (ฐาน=100)', n0)], pRows,
       { rowClass: function (i) { return prov[i].p.id === 'province' ? 'base' : ''; } }));
     return h + '</div>';
   }
@@ -660,11 +709,11 @@
     var h = title('กำกับติดตามหน่วยบริการ อำเภอแม่สะเรียง') + '<div class="tools no-print"><label>ประเภท <select id="vType">' + opt('', 'ทุกประเภท', !view.type) + types.map(function (t) { return opt(t, t, view.type === t); }).join('') + '</select></label>' +
       '<label>สถานะ <select id="vState">' + opt('', 'ทุกสถานะ', !view.state) + Object.keys(D.STATE_LABEL).map(function (k) { return opt(k, D.STATE_LABEL[k], view.state === k); }).join('') + '</select></label>' +
       '<input id="vSearch" type="search" placeholder="ค้นหาชื่อหรือ HCODE" value="' + esc(view.search) + '"></div><div class="main-grid">';
-    var cols = [N('อันดับอำเภอ', n0), N('อันดับจังหวัด', n0), T('รหัส'), T('หน่วยบริการ'), T('สถานะติดตาม'), N('ช่วงที่เลือก'), N('สะสม'), N('% ของอำเภอ', p1), N('7 วันล่าสุด'), N('7 วันก่อนหน้า'), N('% เปลี่ยน', sgp), T('ลงทะเบียนล่าสุด'), N('ห่างวันสิ้นสุด (วัน)', n0), N('ต่างจากเฉลี่ยหน่วยในอำเภอ', signed), N('ต่างจากเฉลี่ยหน่วยในจังหวัด', signed), N('% ยกเลิก', p1)];
+    var cols = [N('อันดับอำเภอ', n0), N('อันดับจังหวัด', n0), T('รหัส'), T('หน่วยบริการ'), T('สถานะติดตาม'), N('ช่วงที่เลือก'), N(TRI[0]), N(TRI[1]), N(TRI[2]), N('สะสม'), N('% ของอำเภอ', p1), N('7 วันล่าสุด'), N('7 วันก่อนหน้า'), N('% เปลี่ยน', sgp), T('ลงทะเบียนล่าสุด'), N('ห่างวันสิ้นสุด (วัน)', n0), N('ต่างจากเฉลี่ยหน่วยในอำเภอ', signed), N('ต่างจากเฉลี่ยหน่วยในจังหวัด', signed), N('% ยกเลิก', p1)];
     var rows = list.map(function (x) {
-      return [x.rank, x.provRank, x.u.code, x.u.name, D.STATE_LABEL[x.state], x.m.value, x.m.cumulative, x.share, x.week.last, x.week.prev, x.week.change, x.lastDate, x.idleDays, x.vsDistrict, x.vsProvince, x.m.cancelRate];
+      return [x.rank, x.provRank, x.u.code, x.u.name, D.STATE_LABEL[x.state], x.m.value, x.m.total, x.m.active, x.m.cancelled, x.m.cumulative, x.share, x.week.last, x.week.prev, x.week.change, x.lastDate, x.idleDays, x.vsDistrict, x.vsProvince, x.m.cancelRate];
     });
-    cols[11].f = function (v) { return v === null ? 'N/A' : esc(C.thaiDate(v, true)); };
+    cols[14].f = function (v) { return v === null ? 'N/A' : esc(C.thaiDate(v, true)); };
     h += card('blue', 'col-12', 'ตารางกำกับติดตาม (คลิกหัวคอลัมน์เพื่อเรียง คลิกชื่อเพื่อดูรายละเอียด)', list.length + ' จาก ' + all.length + ' แห่ง', table('tFac', 'หน่วยบริการ อ.แม่สะเรียง', cols, rows, {
       html: {
         3: function (v, i) { return '<button class="linkish" data-unit="' + list[i].u.id + '">' + esc(v) + '</button>'; },
@@ -699,7 +748,7 @@
     var v = C.validate(DS);
     var h = title('ข้อมูลและคุณภาพ') + '<div class="main-grid">';
     var daily = dailyRows();
-    h += card('blue', 'col-12', 'ข้อมูลรายวันของหน่วยบริการในอำเภอแม่สะเรียง', '', table('tDaily', 'ข้อมูลรายวัน', [T('รหัส'), T('หน่วยบริการ'), T('วันที่'), N('ก่อนหักยกเลิก'), N('ยกเลิก')], daily));
+    h += card('blue', 'col-12', 'ข้อมูลรายวันของหน่วยบริการในอำเภอแม่สะเรียง', '', table('tDaily', 'ข้อมูลรายวัน', [T('รหัส'), T('หน่วยบริการ'), T('วันที่'), N('ก่อนหักยกเลิก'), N('ลงทะเบียนจริง'), N('ยกเลิก')], daily));
     h += card('green', 'col-12', 'ผลตรวจกระทบยอด (ทั้งจังหวัดและเขต)', v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด', table('tCheck', 'กระทบยอด', [T('รายการตรวจ'), N('ยอดอ้างอิง'), N('ผลบวก'), N('ส่วนต่าง', signed), T('ผล')], v.checks.map(function (c) { return [c.name, c.expected, c.got, c.diff, c.status]; })) + analysis(v.errors.concat(v.warnings)));
     h += card('purple', 'col-6', 'วิธีเปรียบเทียบ', '', '<ul class="def-list"><li>ฐาน = อำเภอแม่สะเรียง</li><li>เฉลี่ยต่ออำเภอ จังหวัด = ยอดจังหวัด ÷ ' + n0(MD.provDistricts) + '</li><li>เฉลี่ยต่ออำเภอ เขต 1 = ยอดเขต ÷ ' + n0(MD.regionDistricts) + ' (' + esc(Object.keys(D.REGION_DISTRICTS).map(function (k) { return k + ' ' + D.REGION_DISTRICTS[k]; }).join(', ')) + ')</li><li>ส่วนต่างจากฐาน = ค่าเปรียบเทียบ − แม่สะเรียง</li><li>ดัชนี = ค่าเปรียบเทียบ ÷ แม่สะเรียง × 100</li><li>7 วันเต็มล่าสุด ไม่รวมวันที่ยังไม่จบ</li><li>อำเภอมีขนาดประชากรต่างกัน จำนวนคนจึงไม่ใช่ความครอบคลุม</li></ul>' +
       dataBlock('tRef', [T('จังหวัดในเขต 1'), N('จำนวนอำเภอ (ค่าอ้างอิง)', n0)], Object.keys(D.REGION_DISTRICTS).map(function (k) { return [k, D.REGION_DISTRICTS[k]]; }), true));
@@ -709,7 +758,7 @@
   }
   function dailyRows() {
     var out = [];
-    MD.units.forEach(function (u) { if (u.in_source && u.d) for (var i = S.i0; i <= S.i1; i++) out.push([u.code, u.name, DS.dates[i], u.d[i], u.dc ? u.dc[i] : null]); });
+    MD.units.forEach(function (u) { if (u.in_source && u.d) for (var i = S.i0; i <= S.i1; i++) out.push([u.code, u.name, DS.dates[i], u.d[i], u.dc ? u.d[i] - u.dc[i] : null, u.dc ? u.dc[i] : null]); });
     return out;
   }
 

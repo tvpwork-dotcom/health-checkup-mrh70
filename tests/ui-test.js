@@ -103,6 +103,21 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await kpi('ยอดในช่วงที่เลือก') === fmt(sum(ds.units.find(u => u.code === '11205').d.slice(-14))), 'เลือกช่วง 14 วันล่าสุด');
   await dl('[data-x="xlsx:tMon"]', 'ส่งออกตารางติดตาม');
   await page.click('#resetBtn');
+  // สรุป 3 ยอด ทุกแท็บ ทั้งอำเภอและจังหวัด
+  const prov = { total: sum(ds.units.filter(u => u.in_source).map(u => u.total)), cancelled: sum(ds.units.filter(u => u.in_source).map(u => u.cancelled)) };
+  const mine = { total: sum(src.map(u => u.total)), cancelled: sum(src.map(u => u.cancelled)) };
+  const want = [mine.total, mine.total - mine.cancelled, mine.cancelled, prov.total, prov.total - prov.cancelled, prov.cancelled].map(fmt).join('|');
+  for (const t of tabs.filter(t => t !== 'onepage')) {
+    await go(t);
+    check((await page.locator('.tri-nums b').allTextContents()).join('|') === want, 'แท็บ ' + t + ' สรุป 3 ยอดอำเภอและจังหวัดตรงกับข้อมูล');
+  }
+  await go('monitor');
+  await page.selectOption('#fStatus', 'cancelled');
+  check((await page.locator('.tri-nums b').allTextContents()).join('|') === want, 'สรุป 3 ยอดไม่เปลี่ยนตามตัวกรองสถานะ');
+  await page.click('#resetBtn');
+  await go('onepage');
+  const op = await page.locator('#onepage .op-kpis .kpi-value').allTextContents();
+  check(op[0].trim() === fmt(mine.total) && op[1].trim() === fmt(mine.total - mine.cancelled) && op[2].trim().startsWith(fmt(mine.cancelled)), 'One Page แสดง 3 ยอด');
   // ทุกกราฟและทุกการ์ดตัวเลขต้องมีตารางที่ส่งออกได้
   for (const t of tabs) {
     await go(t);
