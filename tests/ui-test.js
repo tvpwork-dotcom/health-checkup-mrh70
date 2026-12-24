@@ -344,6 +344,10 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.goto(base + '?login=test'); await page.waitForSelector('#au');
   check(true, 'เปิดด้วย ?login=test ดูหน้าล็อกอินได้');
   await page.goto(base); await page.waitForSelector('#sec-monitor, #sec-perf');
+  gate = { open: false }; await page.reload(); await page.waitForSelector('#sg');
+  gate = { open: true, login_required: true }; await page.reload();
+  check(await page.waitForSelector('#au', { timeout: 8000 }).then(() => true, () => false), 'เคยเห็นหน้าปิด แล้วเปิดคืนพร้อมบังคับล็อกอิน: ขึ้นหน้าล็อกอินตั้งแต่รอบแรก');
+  gate = null; await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('#sec-monitor, #sec-perf');
   primaryDown = true;
   await page.click('#refreshBtn'); await page.waitForTimeout(800);
   check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');

@@ -146,12 +146,13 @@
 
   var answer, required;
   window.MSStatus = new Promise(function (ok) { answer = ok; });
-  function apply(state) {
+  function apply(state, cached) {
     // ค่าบังคับล็อกอินเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่ให้มีผล
     var need = !!(state && state.login_required === true);
     if (required !== undefined && state && need !== required) { location.reload(); return; }
     if (state) required = need;
-    answer(state);
+    // ค่าที่จำไว้ไม่ใช้ตอบเรื่องบังคับล็อกอิน (อาจเก่า) รอค่าล่าสุดจาก check()
+    if (!cached) answer(state);
     latest = state;
     if (state && state.open === false) {
       ready(function () {
@@ -180,7 +181,7 @@
   var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   root.classList.add('sg-wait');
   var last = recall();
-  if (last && last.open === false) { apply(last); required = undefined; }
+  if (last && last.open === false) { apply(last, true); required = undefined; }
   check();
   // เครือข่ายช้า ไม่ให้หน้าว่างค้าง แต่ถ้ารู้แล้วว่าปิดอยู่ ต้องรอผลตรวจผู้ดูแล ไม่เผยหน้าเว็บก่อน
   setTimeout(function () { if (!shown && !(latest && latest.open === false)) root.classList.remove('sg-wait'); }, TIMEOUT + 1000);
