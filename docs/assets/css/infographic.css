@@ -32,6 +32,8 @@
 .ig-table tbody th{text-align:left;font-weight:700;white-space:nowrap;background:transparent}.ig-table tbody th i{color:#0F766E;width:20px}
 .ig-table tbody tr:nth-child(even){background:#F0FDFA}.ig-table td.strong{font-weight:800;color:#1E3A8A}
 .ig-table tfoot th,.ig-table tfoot td{background:#FBBF24;color:#422006;font-weight:800;font-size:1.05rem}
+.ig-refs{margin-top:14px;padding:10px 16px;background:#fff;border:1px solid #99F6E4;border-left:6px solid #0F766E;border-radius:12px;font-size:.92rem;color:#0F172A;line-height:1.7;overflow-wrap:anywhere}
+.ig-refs h4{margin:0 0 2px;font-size:1rem;color:#0F766E}.ig-refs p{margin:0}
 .ig-foot{margin-top:12px;text-align:center;font-size:.8rem;color:#475569;line-height:1.7;overflow-wrap:anywhere}
 @container (max-width:860px){.ig-top{grid-template-columns:1fr}.ig-age{max-width:none}}
 @container (max-width:560px){.ig-head h2 span{font-size:1.3rem}.ig-top,.ig-ages{gap:8px}.ig-table{font-size:.72rem}.ig-table th,.ig-table td{padding:5px 3px}.ig-table thead th{white-space:normal;line-height:1.35}.ig-table tbody th{white-space:normal;overflow-wrap:anywhere}.ig-table tbody th i{display:none}.ig-table tfoot th,.ig-table tfoot td{font-size:.78rem}}

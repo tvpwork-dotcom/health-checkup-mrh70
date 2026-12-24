@@ -11,7 +11,8 @@
  *   o.ages      [{ label, value }]  7 กลุ่มตามลำดับอายุ
  *   o.table     { title, columns: ['ชื่อคอลัมน์ตัวเลข', ...], nameColumn, rows: [{ name, hospital, cells: [n, ...] }], total: [n, ...] }
  *               cells จะเป็นตัวเลขหรือข้อความที่จัดรูปแล้ว (เช่น '45.2%')
- *   o.foot      [บรรทัดท้าย, ...]
+ *   o.refs      [บรรทัดอ้างอิงแหล่งข้อมูล, ...] แสดงใต้หัวข้อ "อ้างอิง" และติดไปในรูปที่บันทึก
+ *   o.foot      [บรรทัดหมายเหตุ, ...]
  * HCInfographic.savePng(id, filename)  ต้องมี html2canvas
  */
 (function () {
@@ -52,6 +53,7 @@
       '</div>' +
       '<h3 class="ig-title">ช่วงอายุผู้ลงทะเบียนตรวจสุขภาพ</h3><div class="ig-ages">' + ages + '</div>' +
       '<h3 class="ig-title">' + esc(t.title) + '</h3>' + table +
+      (o.refs && o.refs.length ? '<div class="ig-refs"><h4>อ้างอิง</h4>' + o.refs.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' : '') +
       '<footer class="ig-foot">' + (o.foot || []).map(esc).join('<br>') + '</footer></div>';
   }
   function savePng(id, filename) {

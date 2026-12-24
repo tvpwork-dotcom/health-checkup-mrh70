@@ -421,7 +421,8 @@
       sex: { male: t.male, female: t.female, other: t.other },
       ages: ages,
       table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
-      foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง', 'ที่มา: Doctor Assist กระทรวงสาธารณสุข ' + C.SOURCE_URL]
+      refs: ['ข้อมูลผลการดำเนินงาน จากแหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข'],
+      foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง']
     });
     var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
     var ageData = dataBlock('tInfoAge', [T('ประเภท'), T('กลุ่ม'), N('ลงทะเบียนจริง (คน)')], ageRows, true);
