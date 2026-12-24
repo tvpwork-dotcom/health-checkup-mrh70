@@ -43,6 +43,9 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/status of (500|404)/.test(m.text()) && errors.push(m.text()));
   const shots = path.join(root, 'tests/shots'); fs.mkdirSync(shots, { recursive: true });
   await page.goto(base); await page.waitForSelector('#sec-perf table.heat');
+  // วันข้อมูลที่ดึงระหว่างวัน แสดงเวลาของข้อมูล (fetched_at 02:20Z = 09:20 น.)
+  const top = await page.textContent('#metaBox') + await page.textContent('#banners') + await page.textContent('#sec-perf');
+  check(top.includes('23 ธันวาคม 2569 ณ เวลา 09:20 น.') && !/ระหว่างวัน\)|ยังไม่จบ|Partial/.test(top), 'วันล่าสุดแสดง "ณ เวลา" ของข้อมูล ไม่มีคำว่ายังไม่จบวัน');
   const tabs = ['perf', 'monitor', 'onepage', 'compare', 'trend', 'demography', 'status', 'facility', 'data'];
   const go = async t => { await page.evaluate(t => { location.hash = t; }, t); await page.waitForSelector('#sec-' + t); await page.waitForTimeout(200); };
   for (const t of tabs) {

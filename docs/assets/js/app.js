@@ -62,6 +62,11 @@
   function periodText(p) { return isYear(p) ? 'ทั้งปี ' + beYear(p) : monthText(p); }
   function daysOf(key) { var out = []; DS.dates.forEach(function (d, i) { if (d.indexOf(key) === 0) out.push(i); }); return out; }
   function monthShort(m) { return D.dateShort(m + '-01').split(' ')[1]; }
+  /** วันข้อมูลที่ยังดึงระหว่างวัน: 'วันที่ ณ เวลา HH:MM น.' ตามเวลาดึงข้อมูล (เวลาไทย) */
+  function asAt() {
+    var at = DS.fetched_at || DS.published_at;
+    return D.dateFull(DS.partial_date) + (at ? ' ณ เวลา ' + new Date(new Date(at).getTime() + 7 * 3600e3).toISOString().slice(11, 16) + ' น.' : '');
+  }
   /** คอลัมน์ของปฏิทิน: รายวันของเดือนที่เลือก หรือ 12 เดือนของปีที่เลือก (เดือนที่ไม่มีข้อมูล = ไม่มีวัน) */
   function heatColumns(p) {
     var partial = function (idx) { return idx.some(function (i) { return DS.dates[i] === DS.partial_date; }); };
@@ -417,7 +422,7 @@
       network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', title: 'รายงานความก้าวหน้า', subtitle: 'ลงทะเบียนตรวจสุขภาพ', highlight: 'ของขวัญปีใหม่',
       asOf: window.HCInfographic.asOf(at),
       cum: { label: 'ยอดสะสมทั้งหมด', value: t.cum, note: 'ก่อนหักยกเลิก ' + n0(base.total) + ' · ยกเลิก ' + n0(base.cancelled) },
-      day: { label: dayName, value: t.day, note: D.dateFull(DS.end) + (DS.partial_date === DS.end && clock ? ' ถึงเวลา ' + clock : '') },
+      day: { label: dayName, value: t.day, note: D.dateFull(DS.end) + (DS.partial_date === DS.end && clock ? ' ณ เวลา ' + clock : '') },
       sex: { male: t.male, female: t.female, other: t.other },
       ages: ages,
       table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
@@ -495,7 +500,7 @@
     var kp = keyPoints();
     var txt = [kp.reg, kp.unit, kp.age, kp.trend];
     h += '<div class="op-stage"><div class="onepage ' + (view.layout === 'p169' ? '' : view.layout) + '" id="onepage">' +
-      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดต ' + esc(D.dateTimeFull(DS.published_at || DS.fetched_at)) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>วันสุดท้ายยังไม่จบวัน' : '') + '</div></div>' +
+      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดต ' + esc(D.dateTimeFull(DS.published_at || DS.fetched_at)) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>ข้อมูลล่าสุด ' + esc(asAt()) : '') + '</div></div>' +
       '<div class="op-kpis">' +
       k(TRI[0], n0(mine.total), triLine(prov.total, 'total')) +
       k(TRI[1], n0(mine.active), triLine(prov.active, 'active')) +
@@ -595,7 +600,7 @@
   function renderTrend() {
     var t = trendData(view.trend), name = TREND.filter(function (x) { return x[0] === view.trend; })[0][1];
     var h = title('แนวโน้มการลงทะเบียน') + '<div class="tools no-print"><label>มุมมอง <select id="vTrend">' + TREND.map(function (x) { return opt(x[0], x[1], view.trend === x[0]); }).join('') + '</select></label></div><div class="main-grid">';
-    h += card('blue', 'col-12', name + ': แม่สะเรียง เทียบค่าเฉลี่ยต่ออำเภอ', '', chart('cTrend', { noTable: true, type: view.trend === 'weekly' ? 'bar' : 'line', height: 360, labels: t.labels, datasets: t.datasets }) + (DS.partial_date ? '<p class="method">วันที่ ' + esc(D.dateFull(DS.partial_date)) + ' ยังไม่จบวัน</p>' : ''));
+    h += card('blue', 'col-12', name + ': แม่สะเรียง เทียบค่าเฉลี่ยต่ออำเภอ', '', chart('cTrend', { noTable: true, type: view.trend === 'weekly' ? 'bar' : 'line', height: 360, labels: t.labels, datasets: t.datasets }) + (DS.partial_date ? '<p class="method">ข้อมูลล่าสุด ' + esc(asAt()) + '</p>' : ''));
     var rows = t.series[0].map(function (x, i) {
       var p = t.series[1][i].v, r = t.series[2][i].v;
       return [D.longYear(x.label), x.v, p, p === null || x.v === null ? null : x.v - p, r, r === null || x.v === null ? null : x.v - r];
@@ -701,8 +706,8 @@
     }).join('') + sumCell(h.total) + '</tr>';
     var legend = '<div class="heat-legend"><span class="lg-title">ลงทะเบียนจริงต่อ' + (isYear(p) ? 'เดือน' : 'วัน') + ' (คน)</span><span><i class="l0"></i>0</span>' + bins.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
     var partial = cols.some(function (c) { return c.partial; });
-    var note = isYear(p) ? 'เดือนที่ไม่มีข้อมูลแสดง – ไม่นับเป็นศูนย์' + (partial ? ' · * เดือนที่มีวันยังไม่จบ' : '')
-      : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * วันที่ยังไม่จบวัน' : '') + ' · แสดงเฉพาะวันที่มีข้อมูลในเดือนที่เลือก';
+    var note = isYear(p) ? 'เดือนที่ไม่มีข้อมูลแสดง – ไม่นับเป็นศูนย์' + (partial ? ' · * เดือนที่รวมข้อมูล ' + asAt() : '')
+      : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * ข้อมูล ' + asAt() : '') + ' · แสดงเฉพาะวันที่มีข้อมูลในเดือนที่เลือก';
     return legend + '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div><p class="method">' + note + '</p>';
   }
   /** ตัวเลือกเวลา: ปี พ.ศ. แล้วปุ่มเดือน (เดือนที่ไม่มีข้อมูลกดไม่ได้) หรือทั้งปี */
@@ -758,7 +763,7 @@
     var daily = dailyRows();
     h += card('blue', 'col-12', 'ข้อมูลรายวันของหน่วยบริการในอำเภอแม่สะเรียง', '', table('tDaily', 'ข้อมูลรายวัน', [T('รหัส'), T('หน่วยบริการ'), { t: 'วันที่', f: function (v) { return D.dateShort(v); } }, N('ก่อนหักยกเลิก'), N('ลงทะเบียนจริง'), N('ยกเลิก')], daily));
     h += card('green', 'col-12', 'ผลตรวจกระทบยอด (ทั้งจังหวัดและเขต)', v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด', table('tCheck', 'กระทบยอด', [T('รายการตรวจ'), N('ยอดอ้างอิง'), N('ผลบวก'), N('ส่วนต่าง', signed), T('ผล')], v.checks.map(function (c) { return [c.name, c.expected, c.got, c.diff, c.status]; })) + analysis(v.errors.concat(v.warnings)));
-    h += card('purple', 'col-6', 'วิธีเปรียบเทียบ', '', '<ul class="def-list"><li>ฐาน = อำเภอแม่สะเรียง</li><li>เฉลี่ยต่ออำเภอ จังหวัด = ยอดจังหวัด ÷ ' + n0(MD.provDistricts) + '</li><li>เฉลี่ยต่ออำเภอ เขต 1 = ยอดเขต ÷ ' + n0(MD.regionDistricts) + ' (' + esc(Object.keys(D.REGION_DISTRICTS).map(function (k) { return k + ' ' + D.REGION_DISTRICTS[k]; }).join(', ')) + ')</li><li>ส่วนต่างจากฐาน = ค่าเปรียบเทียบ − แม่สะเรียง</li><li>ดัชนี = ค่าเปรียบเทียบ ÷ แม่สะเรียง × 100</li><li>7 วันเต็มล่าสุด ไม่รวมวันที่ยังไม่จบ</li><li>อำเภอมีขนาดประชากรต่างกัน จำนวนคนจึงไม่ใช่ความครอบคลุม</li></ul>' +
+    h += card('purple', 'col-6', 'วิธีเปรียบเทียบ', '', '<ul class="def-list"><li>ฐาน = อำเภอแม่สะเรียง</li><li>เฉลี่ยต่ออำเภอ จังหวัด = ยอดจังหวัด ÷ ' + n0(MD.provDistricts) + '</li><li>เฉลี่ยต่ออำเภอ เขต 1 = ยอดเขต ÷ ' + n0(MD.regionDistricts) + ' (' + esc(Object.keys(D.REGION_DISTRICTS).map(function (k) { return k + ' ' + D.REGION_DISTRICTS[k]; }).join(', ')) + ')</li><li>ส่วนต่างจากฐาน = ค่าเปรียบเทียบ − แม่สะเรียง</li><li>ดัชนี = ค่าเปรียบเทียบ ÷ แม่สะเรียง × 100</li><li>7 วันเต็มล่าสุด ไม่รวมวันที่ยังดึงข้อมูลระหว่างวัน</li><li>อำเภอมีขนาดประชากรต่างกัน จำนวนคนจึงไม่ใช่ความครอบคลุม</li></ul>' +
       dataBlock('tRef', [T('จังหวัดในเขต 1'), N('จำนวนอำเภอ (ค่าอ้างอิง)', n0)], Object.keys(D.REGION_DISTRICTS).map(function (k) { return [k, D.REGION_DISTRICTS[k]]; }), true));
     h += card('teal', 'col-6', 'ข้อมูลชุดที่แสดง', '', '<ul class="def-list"><li>ชุดข้อมูล: ' + esc(DS.batch_id) + '</li><li>ช่วงข้อมูล: ' + esc(D.dateFull(DS.start) + ' – ' + D.dateFull(DS.end)) + '</li><li>ดึงจากต้นทาง: ' + esc(D.dateTimeFull(DS.fetched_at)) + '</li><li>เผยแพร่: ' + esc(DS.published_at ? D.dateTimeFull(DS.published_at) : 'N/A') + '</li><li>ใช้ข้อมูลชุดเดียวกับ Dashboard จังหวัด</li></ul>' +
       dataBlock('tBatch', [T('รายการ'), T('ค่า')], [['ชุดข้อมูล', DS.batch_id], ['ช่วงข้อมูล', D.dateFull(DS.start) + ' – ' + D.dateFull(DS.end)], ['ดึงจากต้นทาง', D.dateTimeFull(DS.fetched_at)], ['เผยแพร่', DS.published_at ? D.dateTimeFull(DS.published_at) : 'N/A']], true));
@@ -833,7 +838,7 @@
   }
   function header() {
     var v = C.validate(DS), src = MD.units.filter(function (u) { return u.in_source; }).length;
-    var rows = [['ข้อมูล ณ วันที่', D.dateFull(DS.end) + (DS.partial_date ? ' (ระหว่างวัน)' : '')], ['อัปเดตล่าสุด', D.dateTimeFull(DS.published_at || DS.fetched_at)], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
+    var rows = [['ข้อมูล ณ วันที่', DS.partial_date ? asAt() : D.dateFull(DS.end)], ['อัปเดตล่าสุด', D.dateTimeFull(DS.published_at || DS.fetched_at)], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
     $('metaBox').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
     $('footBatch').textContent = DS.batch_id || '–';
   }
@@ -844,7 +849,7 @@
     $('dataState').textContent = cached ? 'แสดงข้อมูลชุดที่เก็บไว้ในเครื่อง' : 'โหลดข้อมูลสำเร็จ';
     var b = [];
     if (cached) b.push('โหลดข้อมูลล่าสุดไม่ได้ จึงแสดงชุดที่เคยโหลดสำเร็จ');
-    if (ds.partial_date) b.push('ข้อมูลวันที่ ' + D.dateFull(ds.partial_date) + ' เป็นข้อมูลระหว่างวัน (Partial Day)');
+    if (ds.partial_date) b.push('ข้อมูลวันที่ ' + asAt());
     $('banners').innerHTML = b.map(function (t) { return '<div class="banner warn"><i class="fa-solid fa-clock"></i><div>' + esc(t) + '</div></div>'; }).join('');
     syncForm(); render();
   }
