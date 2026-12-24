@@ -174,7 +174,8 @@
   var last = recall();
   if (last && last.open === false) apply(last);
   check();
-  setTimeout(function () { if (!shown) root.classList.remove('sg-wait'); }, TIMEOUT + 1000); // เครือข่ายช้า ไม่ให้หน้าว่างค้าง
+  // เครือข่ายช้า ไม่ให้หน้าว่างค้าง แต่ถ้ารู้แล้วว่าปิดอยู่ ต้องรอผลตรวจผู้ดูแล ไม่เผยหน้าเว็บก่อน
+  setTimeout(function () { if (!shown && !(latest && latest.open === false)) root.classList.remove('sg-wait'); }, TIMEOUT + 1000);
   setInterval(check, EVERY);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();

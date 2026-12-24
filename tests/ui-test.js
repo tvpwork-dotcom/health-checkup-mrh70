@@ -15,7 +15,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
-  let primaryDown = false, served = ds, gate = null, isAdminNow = true;
+  let primaryDown = false, served = ds, gate = null, isAdminNow = true, authDelay = 0;
   const authCalls = [];
   await ctx.route(/^https:\/\//, route => {
     const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
@@ -23,7 +23,8 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     if (u.includes('AKfycbwISnVZpvV0HIrbc')) { // ระบบสมาชิกจำลอง ไม่เรียกของจริง
       const q = JSON.parse(route.request().postData() || '{}'); authCalls.push(q.action);
       const a = q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
-      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
+      const reply = () => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
+      return authDelay ? new Promise(res => setTimeout(res, authDelay)).then(reply) : reply();
     }
     if (u.includes('site-status-')) return gate === null ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }) : route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(gate) });
     if (u.includes('public-summary.json')) {
@@ -305,6 +306,11 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.reload(); await page.waitForSelector('#sg-badge');
   await Promise.all([page.waitForEvent('load'), page.click('#sg-badge button')]); await page.waitForSelector('#sg');
   check(await page.evaluate(() => !localStorage.getItem('ms-v2-session')) && authCalls.includes('logout'), 'ออกจากโหมดผู้ดูแล: ลบโทเคนและเห็นหน้าปิด');
+  authDelay = 8000;
+  await enter('slow999'); await page.waitForTimeout(6500);
+  check(await page.locator('.app').isHidden(), 'ระบบสมาชิกตอบช้า: หน้าเว็บไม่โผล่ระหว่างรอ');
+  await page.waitForSelector('#sg', { timeout: 20000 });
+  authDelay = 0;
   gate = { open: true };
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
   await page.waitForSelector('#sec-monitor, #sec-perf');
