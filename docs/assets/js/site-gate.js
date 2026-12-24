@@ -144,13 +144,27 @@
     return get(urls[i]).catch(function () { return read(i + 1); });
   }
 
-  var answer, required;
+  var answer, required, tabs;
   window.MSStatus = new Promise(function (ok) { answer = ok; });
+  /* ปิดทีละแท็บ: "hidden_tabs" ในไฟล์สถานะ (ดู SPEC-tabs.md) ผู้ดูแลเห็นครบทุกแท็บ */
+  function hiddenTabs(s) { return s && Array.isArray(s.hidden_tabs) ? s.hidden_tabs.filter(function (x) { return typeof x === 'string'; }) : []; }
+  function tabAnswer(list, adminUser, preview) {
+    return { hidden: list, admin: adminUser, preview: preview, has: function (id) { return list.indexOf(id) >= 0 || list.indexOf(String(id).split('/')[0]) >= 0; } };
+  }
+  window.MSTabs = window.MSStatus.then(function (s) {
+    var list = hiddenTabs(s);
+    if (!list.length) return tabAnswer([], false, []);
+    return Promise.resolve(window.MSEntry).then(isAdmin).then(function (ok) { return ok ? tabAnswer([], true, list) : tabAnswer(list, false, []); });
+  });
   function apply(state, cached) {
     // ค่าบังคับล็อกอินเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่ให้มีผล
     var need = !!(state && state.login_required === true);
     if (required !== undefined && state && need !== required) { location.reload(); return; }
     if (state) required = need;
+    // รายการแท็บที่ปิดเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่เช่นกัน
+    var now = JSON.stringify(hiddenTabs(state));
+    if (!cached && tabs !== undefined && state && now !== tabs) { location.reload(); return; }
+    if (!cached && state) tabs = now;
     // ค่าที่จำไว้ไม่ใช้ตอบเรื่องบังคับล็อกอิน (อาจเก่า) รอค่าล่าสุดจาก check()
     if (!cached) answer(state);
     latest = state;

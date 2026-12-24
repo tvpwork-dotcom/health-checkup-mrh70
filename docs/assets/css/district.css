@@ -133,3 +133,4 @@ details.data .table-wrap{max-height:300px;overflow:auto}
 .onepage .op-card{position:relative}
 .onepage .op-png{position:absolute;top:5px;right:6px;padding:0 8px;font-size:.66rem;line-height:1.6;min-height:0}
 .onepage .op-f{font-size:.66rem;line-height:1.35;text-align:right}.onepage .op-f>span:first-child{text-align:left}
+.btn[hidden]{display:none}

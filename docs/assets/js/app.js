@@ -13,6 +13,7 @@
   ];
   var DS = null, MD = null, S = null, charts = {}, tables = {}, queue = [], sortState = {};
   var closed = {}, kpiLog = [];
+  var tabState; // แท็บที่หลังบ้านปิด (window.MSTabs จาก site-gate.js) undefined = ยังรอค่า
   var view = { scope: 'range', from: '', to: '', size: 25, pg: 1, month: '', layout: 'p169', trend: 'daily', unit: '', type: '', state: '', search: '' };
   var $ = function (id) { return document.getElementById(id); };
 
@@ -841,7 +842,7 @@
     var sheets = [], seen = {}, keepTables = tables, keepQueue = queue, keepHash = current;
     var keepView = { type: view.type, state: view.state, search: view.search, trend: view.trend };
     view.type = view.state = view.search = ''; view.trend = 'daily';
-    TABS.forEach(function (t) {
+    shownTabs().forEach(function (t) {
       tables = {}; queue = []; kpiLog = []; current = t[0]; RENDER[t[0]]();
       Object.keys(tables).forEach(function (id) { if (!seen[id] && !tables[id].skipAll) { seen[id] = 1; sheets.push({ name: tables[id].title, period: tables[id].period, measure: tables[id].measure, rows: cells(tables[id]) }); } });
     });
@@ -859,17 +860,33 @@
   // ------------------------------------------------------------ render
   var RENDER = { perf: renderPerf, monitor: renderMonitor, onepage: renderOnepage, compare: renderCompare, trend: renderTrend, demography: renderDemography, status: renderStatus, facility: renderFacility, data: renderData };
   var current = 'perf';
-  function hashTab() { var t = location.hash.replace('#', ''); return RENDER[t] ? t : 'perf'; }
+  function shownTabs() { return TABS.filter(function (t) { return !(tabState && tabState.has(t[0])); }); }
+  /** แท็บตาม URL ถ้าถูกปิดหรือไม่มี ใช้แท็บแรกที่เปิด (ปิดครบทุกแท็บคืน '') */
+  function hashTab() {
+    var t = location.hash.replace('#', ''), ids = shownTabs().map(function (x) { return x[0]; });
+    if (ids.indexOf(t) >= 0) return t;
+    if (RENDER[t] && ids.length) history.replaceState(null, '', location.pathname + location.search + '#' + ids[0]);
+    return ids[0] || '';
+  }
+  function renderNav() {
+    var preview = (tabState && tabState.preview) || [];
+    $('nav').innerHTML = shownTabs().map(function (t) {
+      var off = preview.indexOf(t[0]) >= 0; // ผู้ดูแลเห็นครบ แต่บอกว่าแท็บไหนคนทั่วไปไม่เห็น
+      return '<a class="nav-btn' + (t[0] === current ? ' active' : '') + '" href="#' + t[0] + '"' + (t[0] === current ? ' aria-current="page"' : '') + (off ? ' title="ปิดอยู่ คนทั่วไปไม่เห็นแท็บนี้"' : '') + '><i class="fa-solid ' + t[2] + '"></i> ' + esc(t[1]) + (off ? ' <i class="fa-solid fa-eye-slash" aria-label="ปิดอยู่"></i>' : '') + '</a>';
+    }).join('');
+  }
   function tabId() { return current; }
   function render() {
+    if (tabState === undefined) return;
     var y = window.scrollY; current = hashTab();
     Object.keys(charts).forEach(function (k) { charts[k].destroy(); }); charts = {}; queue = []; tables = {}; kpiLog = [];
-    $('content').innerHTML = '<section class="section" id="sec-' + current + '">' + RENDER[current]() + '</section>';
+    $('content').innerHTML = current ? '<section class="section" id="sec-' + current + '">' + RENDER[current]() + '</section>' : '<div class="state-box">ยังไม่มีแท็บที่เปิดให้ดู</div>';
     queue.forEach(function (q) { drawChart(q.id, q.cfg); });
     if (window.HCDatePicker) { window.HCDatePicker.attach('tFrom'); window.HCDatePicker.attach('tTo'); }
-    $('nav').innerHTML = TABS.map(function (t) { return '<a class="nav-btn' + (t[0] === current ? ' active' : '') + '" href="#' + t[0] + '"' + (t[0] === current ? ' aria-current="page"' : '') + '><i class="fa-solid ' + t[2] + '"></i> ' + esc(t[1]) + '</a>'; }).join('');
+    renderNav();
     // แท็บปฏิทินมีตัวเลือกเดือนและช่วงวันที่ของตัวเอง และแสดงยอดจริงเสมอ จึงซ่อนแถบตัวกรองกลาง
-    document.querySelector('.filterbar').hidden = current === 'perf';
+    document.querySelector('.filterbar').hidden = current === 'perf' || !current;
+    $('exportAllBtn').hidden = !current;
     header();
     window.scrollTo(0, y);
   }
@@ -922,6 +939,7 @@
     }
     [['adminUrl', 'adminLink'], ['provinceUrl', 'provinceLink']].forEach(function (p) { if (CFG[p[0]] && /^https:\/\//.test(CFG[p[0]])) { $(p[1]).href = CFG[p[0]]; $(p[1]).hidden = false; } });
     if (window.HCDatePicker) { window.HCDatePicker.attach('fStart'); window.HCDatePicker.attach('fEnd'); }
+    (window.MSTabs || Promise.resolve(null)).catch(function () { return null; }).then(function (t) { tabState = t; if (DS) render(); });
     window.addEventListener('hashchange', function () { if (DS) { render(); window.scrollTo(0, 0); } });
     ['fStart', 'fEnd', 'fStatus'].forEach(function (id) { $(id).addEventListener('change', function () { if (DS) apply(); }); });
     document.querySelector('.quick').addEventListener('click', function (ev) {
@@ -931,7 +949,7 @@
       apply();
     });
     $('resetBtn').addEventListener('click', function () { if (!DS) return; S = defaults(); view.type = view.state = view.search = view.unit = view.month = view.from = view.to = ''; view.size = 25; view.pg = 1; view.scope = 'range'; $('filterNote').textContent = ''; syncForm(); render(); });
-    $('exportAllBtn').addEventListener('click', function () { if (DS) exportAll(); });
+    $('exportAllBtn').addEventListener('click', function () { if (DS && tabState !== undefined) exportAll(); });
     $('printBtn').addEventListener('click', function () { window.print(); });
     $('refreshBtn').addEventListener('click', load);
     var content = $('content');
