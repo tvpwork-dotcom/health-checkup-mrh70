@@ -24,6 +24,11 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
       if (primaryDown && u.includes('datamindsets')) return route.fulfill({ status: 500, body: '' });
       return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(served) });
     }
+    const fa = path.join(root, 'node_modules/@fortawesome/fontawesome-free');
+    if (u.includes('font-awesome') && fs.existsSync(fa)) {
+      const f = u.includes('/webfonts/') ? path.join(fa, 'webfonts', u.split('/webfonts/')[1].split('?')[0]) : path.join(fa, 'css/all.min.css');
+      return route.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
+    }
     route.fulfill({ contentType: 'text/css', body: '' });
   });
   const page = await ctx.newPage(); const errors = [];
@@ -136,6 +141,30 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     check(missing.length === 0, 'แท็บ ' + t + ' ทุกกราฟมีตารางส่งออกได้ ' + missing.join(', '));
   }
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
+  // อินโฟกราฟิกสรุปบนสุดของแท็บภาพรวม
+  await go('monitor');
+  const act = (a, b) => sum(src.map(u => u[a] - u[b]));
+  const igNums = async sel => (await page.locator(sel).allTextContents()).map(t => Number(t.replace(/,/g, '')));
+  check((await page.locator('#sec-monitor > *').first().getAttribute('class')).includes('ig-grid'), 'อินโฟกราฟิกอยู่บนสุดของแท็บภาพรวม');
+  const lastDay = sum(src.map(u => u.d[ds.dates.length - 1] - u.dc[ds.dates.length - 1]));
+  check((await igNums('.ig-num b')).join() === [act('total', 'cancelled'), lastDay].join() && (await igNums('.ig-pair b')).join() === [act('male', 'male_c'), act('female', 'female_c')].join(), 'ยอดสะสม ยอดวันล่าสุด ชาย หญิง ตรงกับข้อมูล (ยอดจริง)');
+  const ageWant = ds.ages.map((_, i) => sum(src.map(u => u.age[i] - u.age_c[i])));
+  check((await igNums('.ig-age b')).join() === ageWant.join() && ageWant.length === 7, 'ช่วงอายุครบ 7 กลุ่มและตรงกับข้อมูล');
+  check(await page.locator('.ig-table tbody tr').count() === msr.length && (await page.locator('.ig-table tbody tr:has-text("น้ำดิบ") td').allTextContents()).slice(1).every(v => v === 'N/A'), 'ตารางครบ ' + msr.length + ' แห่ง หน่วยไม่มีข้อมูลเป็น N/A');
+  check((await igNums('.ig-table tfoot td'))[0] === act('total', 'cancelled'), 'แถวยอดรวมของตารางตรง');
+  const info = await csvRows('tInfo');
+  check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
+  await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);
+  check((await igNums('.ig-num b'))[0] === act('total', 'cancelled'), 'อินโฟกราฟิกไม่เปลี่ยนตามตัวกรองช่วงวันที่');
+  await page.click('#resetBtn');
+  const png1 = fs.readFileSync(await dl('[data-infopng]', 'บันทึกอินโฟกราฟิกเป็นรูปภาพ'));
+  check(png1.readUInt32BE(16) >= 1200, 'รูปที่บันทึกกว้าง ' + png1.readUInt32BE(16) + ' px');
+  await (await page.$('#igShot')).screenshot({ path: path.join(shots, 'info.png') });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.reload(); await page.waitForSelector('#igShot'); await page.waitForTimeout(400); // โหลดที่ขนาดมือถือจริง
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'อินโฟกราฟิกบนมือถือไม่ล้นแนวนอน');
+  await (await page.$('#igShot')).screenshot({ path: path.join(shots, 'info-mobile.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   // แท็บแรก: Monitor ผลการดำเนินงาน
   await page.goto(base); await page.waitForSelector('#sec-perf');
   check((await page.locator('#nav a').first().textContent()).trim() === 'Monitor ผลการดำเนินงาน', 'Monitor ผลการดำเนินงาน เป็นแท็บแรกและหน้าเริ่มต้น');

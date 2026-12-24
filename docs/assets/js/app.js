@@ -389,11 +389,51 @@
   }
 
   // ------------------------------------------------------------ 1 ภาพรวมกำกับติดตาม
+  /** อินโฟกราฟิกสรุปของอำเภอ: ยอดลงทะเบียนจริงสะสมจากข้อมูลที่เผยแพร่ล่าสุด ไม่ขึ้นกับตัวกรอง (ต้นทางไม่มีอายุ/เพศแยกรายวัน) */
+  function infoCard() {
+    var last = DS.dates.length - 1, at = DS.fetched_at || DS.published_at;
+    var minus = function (a, b) { return none(a) || none(b) ? null : a - b; };
+    var sumOf = function (e) {
+      if (!e || !e.in_source) return { cum: null, day: null, male: null, female: null, other: null };
+      var cum = minus(e.total, e.cancelled), male = minus(e.male, e.male_c), female = minus(e.female, e.female_c), d = D.daily(e, 'active');
+      return { cum: cum, day: d ? d[last] : null, male: male, female: female, other: none(cum) || none(male) || none(female) ? null : cum - male - female };
+    };
+    var base = MD.base, t = sumOf(base);
+    var rows = MD.units.map(function (u) { return { u: u, x: sumOf(u) }; })
+      .sort(function (a, b) { return (none(b.x.cum) ? -1 : b.x.cum) - (none(a.x.cum) ? -1 : a.x.cum) || (a.u.code < b.u.code ? -1 : 1); });
+    var other = rows.some(function (r) { return r.x.other > 0; });
+    var ages = DS.ages.map(function (label, i) { return { label: label === '60+' ? '60 ปีขึ้นไป' : label + ' ปี', value: base.age && base.age_c ? base.age[i] - base.age_c[i] : null }; });
+    var clock = at ? new Date(new Date(at).getTime() + 7 * 3600e3).toISOString().slice(11, 16) + ' น.' : '';
+    var isToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) === DS.end;
+    var dayName = isToday ? 'ยอดวันนี้' : 'ยอดวันล่าสุดของข้อมูล';
+    var span = D.dateFull(DS.dates[0]) + ' – ' + D.dateFull(DS.end);
+    var columns = ['สะสม (คน)', (isToday ? 'วันนี้' : 'วันล่าสุด') + ' (คน)', 'ชาย (คน)', 'หญิง (คน)'].concat(other ? ['ไม่ระบุเพศ (คน)'] : []);
+    var vals = function (x) { return [x.cum, x.day, x.male, x.female].concat(other ? [x.other] : []); };
+
+    tables.tInfo = { title: 'สรุปรายสถานบริการ', period: ['ช่วงข้อมูลสะสม', span], measure: 'ลงทะเบียนจริง (หักยกเลิกแล้ว)',
+      cols: [T('ลำดับ'), T('สถานบริการ')].concat(columns.map(function (c) { return N(c); })),
+      rows: rows.map(function (r, i) { return [String(i + 1), r.u.name].concat(vals(r.x)); }).concat([['', 'ยอดรวม'].concat(vals(t))]) };
+    var body = window.HCInfographic.render({
+      network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', title: 'รายงานความก้าวหน้า', subtitle: 'ลงทะเบียนตรวจสุขภาพ', highlight: 'ของขวัญปีใหม่',
+      asOf: window.HCInfographic.asOf(at),
+      cum: { label: 'ยอดสะสมทั้งหมด', value: t.cum, note: 'ก่อนหักยกเลิก ' + n0(base.total) + ' · ยกเลิก ' + n0(base.cancelled) },
+      day: { label: dayName, value: t.day, note: D.dateFull(DS.end) + (DS.partial_date === DS.end && clock ? ' ถึงเวลา ' + clock : '') },
+      sex: { male: t.male, female: t.female, other: t.other },
+      ages: ages,
+      table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
+      foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง', 'ที่มา: Doctor Assist กระทรวงสาธารณสุข ' + C.SOURCE_URL]
+    });
+    var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
+    var ageData = dataBlock('tInfoAge', [T('ประเภท'), T('กลุ่ม'), N('ลงทะเบียนจริง (คน)')], ageRows, true);
+    tables.tInfoAge.period = tables.tInfo.period; tables.tInfoAge.measure = tables.tInfo.measure; tables.tInfoAge.title = 'สรุปอายุและเพศ';
+    var bar = exportBar('tInfo', 'ส่งออกข้อมูลสรุป').replace('<button', '<button type="button" class="source-btn" data-infopng="1"><i class="fa-solid fa-image"></i> บันทึกเป็นรูปภาพ</button><button');
+    return '<div class="main-grid ig-grid"><article class="card col-12 ig-card">' + bar + body + ageData + '</article></div>';
+  }
   function renderMonitor() {
     var r = indicators(), ranks = D.districtRank(MD, flt()), me = ranks.filter(function (x) { return x.e.district === D.NAME; })[0];
     var f = D.facilities(MD, flt()), count = function (s) { return f.filter(function (x) { return x.state === s; }).length; };
     var wk = D.week(MD.base, DS, flt());
-    var h = title('ภาพรวมกำกับติดตาม อำเภอแม่สะเรียง') + overviewCompare() + '<div class="kpi-grid" id="kpis">' +
+    var h = infoCard() + title('ภาพรวมกำกับติดตาม อำเภอแม่สะเรียง') + overviewCompare() + '<div class="kpi-grid" id="kpis">' +
       kpi('ลงทะเบียนในช่วงที่เลือก', n0(r.value.base), 'คน · ' + measureText(), 'fa-calendar-days', vs(r.value)) +
       kpi('ลงทะเบียนสะสมถึง ' + D.dateShort(DS.dates[S.i1]), n0(r.cumulative.base), 'คน · ก่อนหักยกเลิก', 'fa-layer-group', vs(r.cumulative)) +
       kpi('7 วันเต็มล่าสุด', n0(r.week.base), 'คน · ถึง ' + D.dateShort(wk.end) + (none(r.weekChange.base) ? '' : ' · ' + sgp(r.weekChange.base) + ' จาก 7 วันก่อน'), 'fa-calendar-week', vs(r.week)) +
@@ -852,11 +892,12 @@
     $('refreshBtn').addEventListener('click', load);
     var content = $('content');
     content.addEventListener('click', function (ev) {
-      var t = ev.target.closest('[data-x],[data-sort],[data-unit],[data-png],[data-op],[data-pg],[data-ym]');
+      var t = ev.target.closest('[data-x],[data-sort],[data-unit],[data-png],[data-op],[data-pg],[data-ym],[data-infopng]');
       if (!t) return;
       var d = t.dataset;
       if (d.op) exportOnepage(d.op);
       else if (d.x) { var p = d.x.split(':'); exportTable(p[0], p[1]); }
+      else if (d.infopng) window.HCInfographic.savePng('igShot', 'maesariang-summary-' + DS.end + '.png');
       else if (d.ym) { view.month = d.ym; render(); }
       else if (d.pg) { view.pg = Number(d.pg); render(); }
       else if (d.sort) { var s = d.sort.split(':'), cur = sortState[s[0]]; sortState[s[0]] = { c: Number(s[1]), d: cur && cur.c === Number(s[1]) ? -cur.d : 1 }; render(); }
