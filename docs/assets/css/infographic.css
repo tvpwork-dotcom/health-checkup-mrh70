@@ -39,3 +39,17 @@
 @container (max-width:560px){.ig-head h2 span{font-size:1.3rem}.ig-top,.ig-ages{gap:8px}.ig-table{font-size:.72rem}.ig-table th,.ig-table td{padding:5px 3px}.ig-table thead th{white-space:normal;line-height:1.35}.ig-table tbody th{white-space:normal;overflow-wrap:anywhere}.ig-table tbody th i{display:none}.ig-table tfoot th,.ig-table tfoot td{font-size:.78rem}}
 @media (max-width:560px){.ig{padding:8px}}
 @media print{.ig-head,.ig-table th,.ig-table td,.ig-bar>span,.ig-box,.ig-age{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* เฉพาะรูปที่บันทึก (16:9) */
+.ig.ig-export{border:0;border-radius:0;padding:28px}
+.ig-export .ig-body{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);gap:22px;margin-top:16px}
+.ig-export .ig-body.split{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.ig-export .ig-col{display:flex;flex-direction:column;min-width:0}
+.ig-export .ig-top{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.ig-export .ig-sex{grid-column:1 / -1}
+.ig-export .ig-age{flex:1 1 40%;min-width:0;max-width:calc(50% - 6px)}
+.ig-export .ig-col>.ig-title{margin:16px 0 10px}
+.ig-export .ig-col:last-child>.ig-title{margin-top:0}
+.ig-export .ig-tables{display:flex;gap:14px;align-items:flex-start;flex:1}
+.ig-export .ig-scroll{flex:1;min-width:0;overflow:visible}
+.ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-scroll{align-self:stretch}
+.ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-table{height:100%}

@@ -338,8 +338,8 @@
       .sort(function (a, b) { return (b.v === null ? -1 : b.v) - (a.v === null ? -1 : a.v); });
     var cols = heatColumns(p), d = heatData(list, cols), sum = C.metrics(MD.base, DS, f), label = periodText(p), unit = isYear(p) ? 'ทั้งปี' : 'ทั้งเดือน';
     tables.tHeat = { title: 'ปฏิทิน ' + label, period: isYear(p) ? ['ปี', String(beYear(p))] : ['เดือน', label], measure: 'ลงทะเบียนจริง (หักยกเลิกแล้ว)',
-      cols: [T('หน่วยบริการ'), N('รวมจริง' + unit)].concat(cols.map(function (c) { return N(c.short || c.label); }), [N('รวม')]),
-      rows: d.rows.map(function (r) { return [r.name, r.total].concat(r.values, [r.total]); }).concat([[d.label, d.total].concat(d.day, [d.total])]) };
+      cols: [T('หน่วยบริการ'), N('รวมจริง' + unit)].concat(cols.map(function (c) { return N(c.short || c.label); })),
+      rows: d.rows.map(function (r) { return [r.name, r.total].concat(r.values); }).concat([[d.label, d.total].concat(d.day)]) };
     // ตัวเลือกปี/เดือนอยู่ซ้ายบนของการ์ด บรรทัดเดียวกับปุ่มส่งออก
     var bar = exportBar('tHeat', '').replace(/<b style="margin-right:auto">.*?<\/b>/, periodPicker(p));
     var sub = (isYear(p) ? label : 'เดือน' + label) + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + n0(sum.active) + ' คน (ก่อนหักยกเลิก ' + n0(sum.total) + ' · ยกเลิก ' + n0(sum.cancelled) + ')';
@@ -690,16 +690,16 @@
     var cols = heatColumns(p), h = heatData(list, cols), bins = isYear(p) ? MONTH_BINS : HEAT_BINS, unit = isYear(p) ? 'ทั้งปี' : 'ทั้งเดือน';
     var sumCell = function (v) { return '<td class="sumcol">' + (v === null ? 'N/A' : n0(v)) + '</td>'; };
     var sumHead = '<th class="sumcol">รวมจริง<small class="th-my">' + unit + '</small></th>';
-    var head = '<tr><th class="name">หน่วยบริการ</th>' + sumHead + cols.map(function (c) { return '<th class="d' + (c.weekend ? ' we' : '') + '" title="' + esc(c.label) + '">' + c.big + '<small class="th-my">' + esc(c.small) + (c.partial ? ' *' : '') + '</small></th>'; }).join('') + sumHead + '</tr>';
+    var head = '<tr><th class="name">หน่วยบริการ</th>' + sumHead + cols.map(function (c) { return '<th class="d' + (c.weekend ? ' we' : '') + '" title="' + esc(c.label) + '">' + c.big + '<small class="th-my">' + esc(c.small) + (c.partial ? ' *' : '') + '</small></th>'; }).join('') + '</tr>';
     var body = h.rows.map(function (r) {
       return '<tr><th class="name">' + esc(r.name) + '</th>' + sumCell(r.total) + r.values.map(function (v, k) {
         if (v === null) return '<td class="na" title="ไม่มีข้อมูล">–</td>';
         return '<td class="l' + heatLevel(v, bins) + '" title="' + esc(r.name + ' · ' + cols[k].label + ' · ' + n0(v) + ' คน') + '">' + (v > 0 ? n0(v) : '') + '</td>';
-      }).join('') + sumCell(r.total) + '</tr>';
+      }).join('') + '</tr>';
     }).join('');
     var foot = '<tr class="total"><th class="name">' + h.label + '</th>' + sumCell(h.total) + h.day.map(function (v, k) {
       return '<td title="' + esc(h.label + ' · ' + cols[k].label + (v === null ? ' · ไม่มีข้อมูล' : ' · ' + n0(v) + ' คน')) + '">' + (v === null ? '–' : n0(v)) + '</td>';
-    }).join('') + sumCell(h.total) + '</tr>';
+    }).join('') + '</tr>';
     var legend = '<div class="heat-legend"><span class="lg-title">ลงทะเบียนจริงต่อ' + (isYear(p) ? 'เดือน' : 'วัน') + ' (คน)</span><span><i class="l0"></i>0</span>' + bins.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
     var partial = cols.some(function (c) { return c.partial; });
     var note = isYear(p) ? 'เดือนที่ไม่มีข้อมูลแสดง – ไม่นับเป็นศูนย์' + (partial ? ' · * เดือนที่รวมข้อมูล ' + asAt() : '')
@@ -780,14 +780,14 @@
     g.drawImage(src, (w - src.width * r) / 2, (h - src.height * r) / 2, src.width * r, src.height * r);
     return out;
   }
-  /** บันทึกกราฟเป็น PNG 1920×1080: วาดกราฟใหม่ชั่วคราวในสัดส่วน 16:9 แล้วคืนขนาดเดิม */
+  /** บันทึกกราฟเป็น PNG 3840×2160: วาดกราฟใหม่ชั่วคราวในสัดส่วน 16:9 แล้วคืนขนาดเดิม */
   function chartPng(id) {
     var c = charts[id];
     if (!c) return;
-    var pad = 40, dpr = c.options.devicePixelRatio, h = Math.max(680, c.height), w = Math.round(h * (1920 - 2 * pad) / (1080 - 2 * pad));
-    c.options.devicePixelRatio = Math.max(1, (1920 - 2 * pad) / w);
+    var pad = 80, dpr = c.options.devicePixelRatio, h = Math.max(680, c.height), w = Math.round(h * (3840 - 2 * pad) / (2160 - 2 * pad));
+    c.options.devicePixelRatio = Math.max(1, (3840 - 2 * pad) / w);
     c.resize(w, h); c.update('none');
-    var out = frame169(c.canvas, 1920, '#fff', pad);
+    var out = frame169(c.canvas, 3840, '#fff', pad);
     c.options.devicePixelRatio = dpr; c.resize(); c.update('none');
     save(out.toDataURL('image/png'), 'maesariang-' + id + '.png');
   }

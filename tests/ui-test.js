@@ -97,7 +97,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const size = () => page.evaluate(() => { const c = document.getElementById('cF1'); return [c.clientWidth, c.clientHeight]; });
   const before = await size();
   const cpng = fs.readFileSync(await dl('[data-png="cF1"]', 'ส่งออกกราฟ PNG'));
-  check(cpng.readUInt32BE(16) === 1920 && cpng.readUInt32BE(20) === 1080, 'รูปกราฟ 1920×1080 (16:9)');
+  check(cpng.readUInt32BE(16) === 3840 && cpng.readUInt32BE(20) === 2160, 'รูปกราฟ 3840×2160 (16:9)');
   fs.writeFileSync(path.join(shots, 'chart-export.png'), cpng);
   await page.waitForTimeout(300);
   check(JSON.stringify(await size()) === JSON.stringify(before), 'บันทึกรูปแล้วกราฟบนหน้าเว็บกลับขนาดเดิม');
@@ -177,7 +177,9 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await igNums('.ig-num b'))[0] === act('total', 'cancelled'), 'อินโฟกราฟิกไม่เปลี่ยนตามตัวกรองช่วงวันที่');
   await page.click('#resetBtn');
   const png1 = fs.readFileSync(await dl('[data-infopng]', 'บันทึกอินโฟกราฟิกเป็นรูปภาพ'));
-  check(png1.readUInt32BE(16) >= 1200, 'รูปที่บันทึกกว้าง ' + png1.readUInt32BE(16) + ' px');
+  check(png1.readUInt32BE(16) === 3840 && png1.readUInt32BE(20) === 2160, 'รูปอินโฟกราฟิก 3840×2160 (16:9) ได้ ' + png1.readUInt32BE(16) + '×' + png1.readUInt32BE(20));
+  fs.writeFileSync(path.join(shots, 'info-export.png'), png1);
+  check(await page.locator('#igShot.ig-export, #igShot .ig-body').count() === 0, 'บันทึกรูปแล้วอินโฟกราฟิกบนหน้าเว็บคงเดิม');
   await (await page.$('#igShot')).screenshot({ path: path.join(shots, 'info.png') });
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload(); await page.waitForSelector('#igShot'); await page.waitForTimeout(400); // โหลดที่ขนาดมือถือจริง
@@ -192,10 +194,10 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const all = ds.units.filter(u => u.in_source);
   const table = page.locator('#sec-perf table.heat'), dayWant = ds.dates.map((_, k) => sum(src.map(u => u.d[k] - u.dc[k])));
   const foot = await nums('#sec-perf table.heat tfoot td');
-  check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 2 && foot[0] === sum(dayWant) && foot[foot.length - 1] === sum(dayWant) && foot.slice(1, -1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
-  check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody tr td:first-of-type')) === sum(dayWant) && sum(await nums('#sec-perf table.heat tbody tr td:last-of-type')) === sum(dayWant), 'ปฏิทิน: ครบทุกหน่วย คอลัมน์รวมซ้ายและขวาบวกได้ยอดอำเภอ');
+  check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 1 && foot[0] === sum(dayWant) && foot.slice(1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
+  check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody tr td:first-of-type')) === sum(dayWant) && await table.locator('thead th.sumcol').count() === 1 && await table.locator('td.sumcol').count() === msr.length + 1, 'ปฏิทิน: ครบทุกหน่วย มีคอลัมน์รวมด้านหน้าคอลัมน์เดียว บวกได้ยอดอำเภอ');
   const rows = await csvRows('tHeat');
-  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r === '"สถานะ","ลงทะเบียนจริง (หักยกเลิกแล้ว)"') && rows.some(r => r.split('","').length === ds.dates.length + 3), 'ส่งออกปฏิทินครบทุกวัน มีแถวรวมและคอลัมน์รวมขวาสุด');
+  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r === '"สถานะ","ลงทะเบียนจริง (หักยกเลิกแล้ว)"') && rows.some(r => r.split('","').length === ds.dates.length + 2), 'ส่งออกปฏิทินครบทุกวัน มีแถวรวมและคอลัมน์รวมด้านหน้าคอลัมน์เดียว');
   // ตารางข้อมูลแยกรายวันใต้ปฏิทิน
   const logRows = () => page.locator('#sec-perf table.t tbody tr').count();
   const total = ds.dates.length * msr.length;
@@ -278,18 +280,18 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.selectOption('#vYear', '2026');
   check((await enabled()).join('|') === 'ธ.ค.|ทั้งปี', 'เปลี่ยนปีแล้วปุ่มเดือนตามข้อมูลของปีนั้น');
   let yWant = wantFor('2026-12'), f = await footNums();
-  check(f.length === yWant.length + 2 && f[0] === sum(yWant) && f.slice(1, -1).join() === yWant.join(), 'ธ.ค. 2569: แสดงเฉพาะ ' + yWant.length + ' วันของเดือนนั้น ยอดรวมตรง');
+  check(f.length === yWant.length + 1 && f[0] === sum(yWant) && f.slice(1).join() === yWant.join(), 'ธ.ค. 2569: แสดงเฉพาะ ' + yWant.length + ' วันของเดือนนั้น ยอดรวมตรง');
   await page.click('.mbtn:has-text("ทั้งปี")');
   f = await footNums();
-  check(f.length === 14 && f[0] === sum(yWant) && f[12] === sum(yWant) && f[13] === sum(yWant) && sum(f.slice(1, 12)) === 0 && await page.locator('#sec-perf table.heat thead th.d').count() === 12, 'ทั้งปี 2569: 12 คอลัมน์รายเดือน ยอดรวมตรง');
+  check(f.length === 13 && f[0] === sum(yWant) && f[12] === sum(yWant) && sum(f.slice(1, 12)) === 0 && await page.locator('#sec-perf table.heat thead th.d').count() === 12, 'ทั้งปี 2569: 12 คอลัมน์รายเดือน ยอดรวมตรง');
   check((await page.locator('#sec-perf table.heat tfoot td').nth(1).textContent()) === '–', 'ทั้งปี: เดือนที่ไม่มีข้อมูลแสดง – ไม่ใช่ 0');
   await page.screenshot({ path: path.join(shots, 'perf-year.png') });
   check((await csvRows('tHeat')).some(r => r === '"ปี","2569"'), 'ไฟล์ส่งออกระบุปีที่เลือก');
   await page.selectOption('#vYear', '2027');
   f = await footNums();
-  check(f.length === 14 && f[1] === sum(wantFor('2027-01')), 'เปลี่ยนปีขณะดูทั้งปี ยังดูทั้งปีต่อ');
+  check(f.length === 13 && f[1] === sum(wantFor('2027-01')), 'เปลี่ยนปีขณะดูทั้งปี ยังดูทั้งปีต่อ');
   await page.click('.mbtn:has-text("ม.ค.")');
-  check((await footNums()).length === wantFor('2027-01').length + 2, 'กดเดือนกลับเป็นรายวัน');
+  check((await footNums()).length === wantFor('2027-01').length + 1, 'กดเดือนกลับเป็นรายวัน');
   await page.screenshot({ path: path.join(shots, 'perf-month.png') });
   await go('monitor');
   check(await page.locator('.f-range').isVisible(), 'แท็บอื่นยังเลือกช่วงวันที่ได้');

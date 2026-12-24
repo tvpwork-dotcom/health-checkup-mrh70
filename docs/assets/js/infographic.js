@@ -13,7 +13,7 @@
  *               cells จะเป็นตัวเลขหรือข้อความที่จัดรูปแล้ว (เช่น '45.2%')
  *   o.refs      [บรรทัดอ้างอิงแหล่งข้อมูล, ...] แสดงใต้หัวข้อ "อ้างอิง" และติดไปในรูปที่บันทึก
  *   o.foot      [บรรทัดหมายเหตุ, ...]
- * HCInfographic.savePng(id, filename)  ต้องมี html2canvas
+ * HCInfographic.savePng(id, filename)  ต้องมี html2canvas; ได้รูป PNG 3840x2160 (16:9) จัดหน้าใหม่เฉพาะในรูป
  */
 (function () {
   'use strict';
@@ -56,11 +56,46 @@
       (o.refs && o.refs.length ? '<div class="ig-refs"><h4>อ้างอิง</h4>' + o.refs.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' : '') +
       '<footer class="ig-foot">' + (o.foot || []).map(esc).join('<br>') + '</footer></div>';
   }
+  var OUT_W = 3840, OUT_H = 2160; // รูปที่บันทึกเป็น 16:9 เสมอ
+  /** จัดสำเนาเป็นแนวนอนสองคอลัมน์ แล้วหาความกว้างที่ได้สัดส่วนใกล้ 16:9 (หน้าเว็บจริงไม่เปลี่ยน) */
+  function landscape(doc, el) {
+    var find = function (sel) { return Array.prototype.slice.call(el.querySelectorAll(sel)); };
+    var div = function (cls, kids) { var d = doc.createElement('div'); d.className = cls; kids.forEach(function (k) { if (k) d.appendChild(k); }); return d; };
+    var titles = find('.ig-title'), table = el.querySelector('.ig-scroll'), tables = [table];
+    var rows = table.querySelectorAll('tbody tr').length;
+    if (rows > 24) { // ตารางยาวมาก แบ่งครึ่งวางคู่กัน ยอดรวมอยู่ท้ายครึ่งหลัง
+      var second = table.cloneNode(true), half = Math.ceil(rows / 2);
+      Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (tr, i) { if (i >= half) tr.remove(); });
+      Array.prototype.forEach.call(second.querySelectorAll('tbody tr'), function (tr, i) { if (i < half) tr.remove(); });
+      table.querySelector('tfoot').remove();
+      tables.push(second);
+    }
+    var left = div('ig-col', [el.querySelector('.ig-top'), titles[0], el.querySelector('.ig-ages')]);
+    var right = div('ig-col', [titles[1], div('ig-tables', tables)]);
+    el.insertBefore(div('ig-body' + (tables.length > 1 ? ' split' : ''), [left, right]), el.querySelector('.ig-head').nextSibling);
+    el.classList.add('ig-export');
+    var w = 1600;
+    for (var i = 0; i < 8; i++) {
+      el.style.width = w + 'px';
+      var next = Math.max(1400, Math.round(el.offsetHeight * 16 / 9));
+      if (Math.abs(next - w) < 4) break;
+      w = Math.round((w + next) / 2);
+    }
+  }
   function savePng(id, filename) {
     var el = document.getElementById(id);
     if (!el || !window.html2canvas) { alert('โหลดส่วนส่งออกภาพไม่ได้'); return; }
-    window.html2canvas(el, { scale: 2, backgroundColor: '#FFFFFF', windowWidth: 1280 }).then(function (cv) {
-      var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    var width = 1600;
+    window.html2canvas(el, {
+      scale: 2, backgroundColor: null, windowWidth: 2600, windowHeight: 1600,
+      onclone: function (doc, copy) { landscape(doc, copy); width = copy.offsetWidth; }
+    }).then(function (cv) {
+      var out = document.createElement('canvas'); out.width = OUT_W; out.height = OUT_H;
+      var g = out.getContext('2d'), k = Math.min(OUT_W / cv.width, OUT_H / cv.height);
+      g.fillStyle = '#F0FAFD'; g.fillRect(0, 0, OUT_W, OUT_H);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(cv, (OUT_W - cv.width * k) / 2, (OUT_H - cv.height * k) / 2, cv.width * k, cv.height * k); // ย่อขยายเท่ากันสองแกน ไม่ยืด
+      var a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     });
   }
   window.HCInfographic = { render: render, savePng: savePng, asOf: asOf };
