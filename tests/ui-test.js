@@ -160,6 +160,14 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
   // อินโฟกราฟิกสรุปบนสุดของแท็บภาพรวม
   await go('monitor');
+  const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:21 น.';
+  check((await page.textContent('#igShot .ig-foot')).includes(stamp), 'อินโฟกราฟิก (และรูปที่บันทึก) มีเวลาอัปเดตล่าสุด');
+  check((await csvRows('tInfo')).includes('"อัปเดตล่าสุด","23 ธันวาคม 2569 09:21 น."'), 'CSV มีเวลาอัปเดตล่าสุด');
+  const X = require('xlsx'); const infoWb = X.readFile(await dl('[data-x="xlsx:tInfo"]', 'Excel สรุป'));
+  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).some(r => r[0] === 'อัปเดตล่าสุด' && r[1] === '23 ธันวาคม 2569 09:21 น.'), 'Excel มีเวลาอัปเดตล่าสุด');
+  await page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } }); });
+  await page.click('[data-x="copy:tInfo"]');
+  check((await page.evaluate(() => window.__copied)).startsWith('อัปเดตล่าสุด\t23 ธันวาคม 2569 09:21 น.\n'), 'คัดลอกมีเวลาอัปเดตล่าสุด');
   const act = (a, b) => sum(src.map(u => u[a] - u[b]));
   const igNums = async sel => (await page.locator(sel).allTextContents()).map(t => Number(t.replace(/,/g, '')));
   check((await page.locator('#sec-monitor > *').first().getAttribute('class')).includes('ig-grid'), 'อินโฟกราฟิกอยู่บนสุดของแท็บภาพรวม');

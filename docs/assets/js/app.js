@@ -427,7 +427,7 @@
       ages: ages,
       table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
       refs: ['ข้อมูลกลุ่มเป้าหมาย แหล่งข้อมูล: ฐานข้อมูล HDC. สสจ.มส. พ.ย.2569', 'ข้อมูลผลการดำเนินงาน จากแหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข'],
-      foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง']
+      foot: ['อัปเดตล่าสุด ' + updatedAt(), 'ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง']
     });
     var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
     var ageData = dataBlock('tInfoAge', [T('ประเภท'), T('กลุ่ม'), N('ลงทะเบียนจริง (คน)')], ageRows, true);
@@ -500,7 +500,7 @@
     var kp = keyPoints();
     var txt = [kp.reg, kp.unit, kp.age, kp.trend];
     h += '<div class="op-stage"><div class="onepage ' + (view.layout === 'p169' ? '' : view.layout) + '" id="onepage">' +
-      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดต ' + esc(D.dateTimeFull(DS.published_at || DS.fetched_at)) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>ข้อมูลล่าสุด ' + esc(asAt()) : '') + '</div></div>' +
+      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดตล่าสุด ' + esc(updatedAt()) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>ข้อมูลล่าสุด ' + esc(asAt()) : '') + '</div></div>' +
       '<div class="op-kpis">' +
       k(TRI[0], n0(mine.total), triLine(prov.total, 'total')) +
       k(TRI[1], n0(mine.active), triLine(prov.active, 'active')) +
@@ -787,13 +787,17 @@
     var pad = 80, dpr = c.options.devicePixelRatio, h = Math.max(680, c.height), w = Math.round(h * (3840 - 2 * pad) / (2160 - 2 * pad));
     c.options.devicePixelRatio = Math.max(1, (3840 - 2 * pad) / w);
     c.resize(w, h); c.update('none');
-    var out = frame169(c.canvas, 3840, '#fff', pad);
+    var out = frame169(c.canvas, 3840, '#fff', pad), g = out.getContext('2d');
+    g.font = '36px "Noto Sans Thai", sans-serif'; g.fillStyle = '#475569'; g.textAlign = 'right';
+    g.fillText('อัปเดตล่าสุด ' + updatedAt(), 3840 - pad, 2160 - 24);
     c.options.devicePixelRatio = dpr; c.resize(); c.update('none');
     save(out.toDataURL('image/png'), 'maesariang-' + id + '.png');
   }
+  /** เวลาอัปเดตของข้อมูลชุดที่แสดง (ไม่ใช่เวลาที่กดส่งออก) ติดไปกับทุกการส่งออก */
+  function updatedAt() { return D.dateTimeFull(DS.published_at || DS.fetched_at); }
   function save(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   function meta(period, measure) {
-    return [['Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง'], period || ['ช่วงวันที่', rangeText()], ['สถานะ', measure || measureText()], ['ฐานเปรียบเทียบ', 'อำเภอแม่สะเรียง'],
+    return [['Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง'], ['อัปเดตล่าสุด', updatedAt()], period || ['ช่วงวันที่', rangeText()], ['สถานะ', measure || measureText()], ['ฐานเปรียบเทียบ', 'อำเภอแม่สะเรียง'],
       ['แหล่งข้อมูล', C.SOURCE_URL], ['ดึงข้อมูลเมื่อ', D.dateTimeFull(DS.fetched_at)], ['พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'], []];
   }
   function cells(t) {
@@ -831,7 +835,7 @@
     var rows = cells(t), name = 'maesariang-' + id;
     if (kind === 'xlsx') writeBook([{ name: t.title, period: t.period, measure: t.measure, rows: rows }], name + '.xlsx');
     else if (kind === 'csv') save(URL.createObjectURL(new Blob(['\ufeff' + meta(t.period, t.measure).concat(rows).map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' })), name + '.csv');
-    else if (navigator.clipboard) navigator.clipboard.writeText(rows.map(function (r) { return r.join('\t'); }).join('\n')).then(function () { $('dataState').textContent = 'คัดลอกตารางแล้ว'; });
+    else if (navigator.clipboard) navigator.clipboard.writeText([['อัปเดตล่าสุด', updatedAt()]].concat(rows).map(function (r) { return r.join('\t'); }).join('\n')).then(function () { $('dataState').textContent = 'คัดลอกตารางแล้ว'; });
   }
 
   // ------------------------------------------------------------ render
