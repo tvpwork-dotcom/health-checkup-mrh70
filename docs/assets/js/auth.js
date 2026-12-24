@@ -1,5 +1,6 @@
 /* ล็อกอิน ลงทะเบียน ลืม/เปลี่ยนรหัสผ่าน: ไฟล์กลางใช้ร่วมกันทุกเว็บ (หลังบ้านอยู่ใน backend/ ของ Version2)
  * แสดงเมื่อไฟล์สถานะมี "login_required": true (อ่านโดย site-gate.js) หรือเปิดด้วย ?login=test
+ * ยืนยันตัวตน 2 ชั้น (Google Authenticator) ต้องมี qrcode.js อยู่โฟลเดอร์เดียวกับไฟล์นี้
  * สิทธิ์ตรวจที่เซิร์ฟเวอร์ หน้านี้เก็บเฉพาะโทเคนการเข้าใช้ เป็นการกั้นหน้าจอ ไม่ได้ปกป้องไฟล์ข้อมูลสาธารณะ
  *
  * เว็บอื่นใส่หลัง site-gate.js:
@@ -52,6 +53,8 @@ var MSAuth = (function () {
     '#au .au-msg.good{background:#ECFDF5;color:#047857;border-color:#A7F3D0}#au .au-msg:empty{display:none}' +
     '#au .au-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;padding:12px 20px}' +
     '#au .au-links button,#au .au-links a{background:none;border:0;padding:4px;cursor:pointer;font:600 .86rem "Noto Sans Thai",sans-serif;color:#2563EB;text-decoration:underline}' +
+    '#au .au-qr{text-align:center;margin:0 0 8px}#au .au-qr img{width:190px;height:190px;image-rendering:pixelated;border:1px solid #E2E8F0;border-radius:10px}' +
+    '#au .au-secret{font-size:.9rem;font-weight:700;color:#0F172A;overflow-wrap:anywhere}#au .au-open{color:#2563EB}' +
     '#au .au-foot{margin:0;padding:11px 18px;border-top:1px solid #EEF2F7;background:#F8FAFC;text-align:center;font-size:.76rem;color:#64748B}';
 
   var RULE = 'ยาว 8 ตัวขึ้นไป มีตัวอักษรอังกฤษตัวใหญ่อย่างน้อย 1 ตัว ตัวเล็กอย่างน้อย 1 ตัว และตัวเลขอย่างน้อย 6 ตัว';
@@ -59,6 +62,8 @@ var MSAuth = (function () {
   function input(name, label, attrs) { return '<label>' + label + '<input name="' + name + '" ' + attrs + '></label>'; }
   var newPass = function (label) { return input('password', label, PASS + ' autocomplete="new-password"') + '<div class="au-hint">' + RULE + '</div>' + input('again', 'ยืนยันรหัสผ่าน', PASS + ' autocomplete="new-password"'); };
   var email = input('email', 'อีเมล', 'type="email" maxlength="254" required autocomplete="username"');
+  var CODE = input('code', 'รหัส 6 หลัก', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"');
+  var PASSWORD = input('password', 'รหัสผ่าน', 'type="password" maxlength="64" required autocomplete="current-password"');
   var VIEWS = {
     login: { title: 'เข้าสู่ระบบ', go: 'เข้าสู่ระบบ', fields: email + input('password', 'รหัสผ่าน', 'type="password" maxlength="64" required autocomplete="current-password"'), links: [['register', 'ลงทะเบียน'], ['forgot', 'ลืมรหัสผ่าน']] },
     register: { title: 'ลงทะเบียน', go: 'ส่งคำขอลงทะเบียน', links: [['login', 'กลับไปเข้าสู่ระบบ']],
@@ -68,23 +73,48 @@ var MSAuth = (function () {
     forgot: { title: 'ลืมรหัสผ่าน', go: 'ส่งลิงก์ทางอีเมล', fields: email, links: [['login', 'กลับไปเข้าสู่ระบบ']] },
     reset: { title: 'ตั้งรหัสผ่านใหม่', go: 'บันทึกรหัสผ่านใหม่', fields: newPass('รหัสผ่านใหม่'), links: [['login', 'กลับไปเข้าสู่ระบบ']] },
     change: { title: 'เปลี่ยนรหัสผ่าน', go: 'เปลี่ยนรหัสผ่าน', links: [['close', 'ปิดหน้าต่าง']],
-      fields: input('oldPassword', 'รหัสผ่านเดิม', 'type="password" maxlength="64" required autocomplete="current-password"') + newPass('รหัสผ่านใหม่') }
+      fields: input('oldPassword', 'รหัสผ่านเดิม', 'type="password" maxlength="64" required autocomplete="current-password"') + newPass('รหัสผ่านใหม่') },
+    totp: { title: 'ยืนยันตัวตนขั้นที่ 2', go: 'ยืนยันรหัส', fields: CODE + '<div class="au-hint">ทำมือถือหาย ให้ติดต่อผู้ดูแลระบบเพื่อรีเซ็ต</div>', links: [['login', 'กลับไปเข้าสู่ระบบ']] },
+    setup: { title: 'ตั้งค่า Google Authenticator', go: 'ยืนยันรหัส', links: [['login', 'กลับไปเข้าสู่ระบบ']],
+      fields: '<div class="au-hint">1. เปิดแอป Google Authenticator กด + แล้วสแกน QR นี้<br>2. กรอกรหัส 6 หลักที่แอปแสดง</div>' +
+        '<div class="au-qr"></div><div class="au-hint">สแกนไม่ได้ ให้พิมพ์รหัสตั้งค่านี้ในแอป (แบบตามเวลา)<br><code class="au-secret"></code><br><a class="au-open">หรือแตะเพื่อเปิดในแอปบนมือถือเครื่องนี้</a></div>' + CODE },
+    totpOn: { title: 'เปิดยืนยันตัวตน 2 ชั้น', go: 'เริ่มตั้งค่า', fields: PASSWORD + '<div class="au-hint">เข้าสู่ระบบครั้งต่อไปจะต้องกรอกรหัส 6 หลักจากมือถือด้วย</div>', links: [['close', 'ปิดหน้าต่าง']] },
+    totpOff: { title: 'ปิดยืนยันตัวตน 2 ชั้น', go: 'ปิดการยืนยัน 2 ชั้น', fields: '<div class="au-hint">ตอนนี้เปิดใช้อยู่</div>' + PASSWORD + CODE, links: [['close', 'ปิดหน้าต่าง']] }
   };
 
-  var box = null, waiting = null, resetToken = '', entry = null;
+  var box = null, waiting = null, resetToken = '', entry = null, pending = null;
+  var LOGGED_IN = { change: 1, totpOn: 1, totpOff: 1 };
+  var here = (me && me.src) || '';
+  /** QR วาดในเครื่อง ไม่ส่งรหัสลับออกไปบริการภายนอก */
+  function drawQr(uri) {
+    var spot = box && box.querySelector('.au-qr');
+    if (!spot) return;
+    function draw() {
+      var q = window.qrcode(0, 'M'); q.addData(uri); q.make();
+      var img = document.createElement('img'); img.src = q.createDataURL(5, 8); img.alt = 'QR สำหรับ Google Authenticator';
+      spot.textContent = ''; spot.appendChild(img);
+    }
+    if (window.qrcode) return draw();
+    var tag = document.createElement('script');
+    tag.src = here.replace(/auth\.js(\?.*)?$/, 'qrcode.js$1'); tag.onload = draw;
+    tag.onerror = function () { spot.textContent = 'โหลด QR ไม่ได้ ใช้รหัสตั้งค่าด้านล่างแทน'; };
+    document.head.appendChild(tag);
+  }
   function close() { if (box) { box.remove(); box = null; } }
-  function show(name, message, good) {
+  function show(name, message, good, setup) {
     var v = VIEWS[name];
     if (!document.getElementById('au-css')) { var st = document.createElement('style'); st.id = 'au-css'; st.textContent = css; document.head.appendChild(st); }
     close();
     box = document.createElement('div'); box.id = 'au'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', v.title);
-    if (name === 'change') box.className = 'over';
+    if (name === 'login') pending = null;
+    var over = LOGGED_IN[name] || (name === 'setup' && pending && pending.mode === 'enable');
+    if (over) box.className = 'over';
     box.innerHTML = '<div class="au-card"><div class="au-head"><i class="fa-solid fa-heart-pulse"></i><h2>' + v.title + '</h2><small class="au-sys"></small></div>' +
       '<form>' + v.fields + '<button class="au-go" type="submit">' + v.go + '</button></form><p class="au-msg" role="status"></p><div class="au-links"></div><p class="au-foot"></p></div>';
     box.querySelector('.au-sys').textContent = info('title');
     box.querySelector('.au-foot').textContent = info('credit');
     var links = box.querySelector('.au-links');
-    v.links.forEach(function (l) {
+    (over ? [['close', 'ปิดหน้าต่าง']] : v.links).forEach(function (l) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = l[1]; b.dataset.go = l[0];
       b.onclick = function () { if (l[0] === 'close') close(); else show(l[0]); };
       links.appendChild(b);
@@ -94,6 +124,11 @@ var MSAuth = (function () {
       var a = document.createElement('a'); a.href = members; a.textContent = 'ผู้ดูแลระบบเข้าด้วย Gmail'; a.rel = 'noopener'; links.appendChild(a);
     }
     say(message, good);
+    if (setup) {
+      box.querySelector('.au-secret').textContent = setup.secret.replace(/(.{4})/g, '$1 ').trim();
+      if (/^otpauth:\/\//.test(setup.uri)) box.querySelector('.au-open').href = setup.uri;
+      drawQr(setup.uri);
+    }
     box.querySelector('form').onsubmit = function (e) { e.preventDefault(); submit(name, e.target); };
     document.body.appendChild(box);
     var first = box.querySelector('input'); if (first) first.focus();
@@ -105,14 +140,31 @@ var MSAuth = (function () {
     new FormData(form).forEach(function (v, k) { q[k] = v; });
     if ('again' in q) { if (q.again !== q.password) return say('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); delete q.again; }
     if (name === 'reset') q.token = resetToken;
-    if (name === 'change') q.session = token();
+    if (name === 'totp' || name === 'setup') {
+      if (pending && pending.mode === 'login') { q.action = 'login'; q.email = pending.email; q.password = pending.password; }
+      else { q.action = 'totpEnable'; q.session = token(); }
+    }
+    if (name === 'totpOn') q.action = 'totpStart';
+    if (name === 'totpOff') q.action = 'totpDisable';
+    if (LOGGED_IN[name]) q.session = token();
     btn.disabled = true; say('กำลังดำเนินการ…', true);
     var r;
     try { r = await post(q); } catch (e) { btn.disabled = false; return say('ติดต่อระบบสมาชิกไม่ได้ กรุณาลองใหม่'); }
     btn.disabled = false;
-    if (name === 'change' && r.auth === false) { token(''); location.reload(); return; }
+    if (q.session && r.auth === false) { token(''); location.reload(); return; }
+    if (q.action === 'login') {
+      var step = r.need === 'setup' ? 'setup' : r.need === 'totp' ? 'totp' : '';
+      if (step) {
+        if (name === step) return say(r.message, !q.code);
+        pending = { mode: 'login', email: q.email, password: q.password };
+        return show(step, r.message, !q.code, step === 'setup' ? r : null);
+      }
+      if (!r.ok) return say(r.message);
+      pending = null; token(r.session); close(); if (waiting) { waiting(); waiting = null; } return;
+    }
     if (!r.ok) return say(r.message);
-    if (name === 'login') { token(r.session); close(); if (waiting) { waiting(); waiting = null; } return; }
+    if (q.action === 'totpStart') { pending = { mode: 'enable' }; return show('setup', '', false, r); }
+    if (q.action === 'totpEnable' || q.action === 'totpDisable') { pending = null; hasTotp = q.action === 'totpEnable'; show(hasTotp ? 'totpOff' : 'totpOn', r.message, true); return; }
     if (name === 'register' || name === 'reset') { if (name === 'reset') { token(''); resetToken = ''; } return show('login', r.message, true); }
     form.reset(); say(r.message, true);
   }
@@ -129,7 +181,9 @@ var MSAuth = (function () {
   readHash();
   addEventListener('hashchange', function () { if (readHash()) { if (resetToken) show('reset'); else location.reload(); } });
 
-  function buttons(admin) {
+  var hasTotp = false;
+  function buttons(admin, totp) {
+    hasTotp = !!totp;
     if (document.getElementById('au-out')) return;
     var bar = document.querySelector(attr('toolbar') || '.toolbar');
     if (!bar) { bar = document.createElement('div'); bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:8000;display:flex;gap:8px'; document.body.appendChild(bar); }
@@ -137,7 +191,10 @@ var MSAuth = (function () {
       var b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn btn-soft';
       b.innerHTML = '<i class="fa-solid ' + icon + '"></i> '; b.appendChild(document.createTextNode(text)); b.onclick = onClick; bar.appendChild(b);
     }
-    if (!admin) add('au-change', 'fa-key', 'เปลี่ยนรหัสผ่าน', function () { show('change'); });
+    if (!admin) {
+      add('au-change', 'fa-key', 'เปลี่ยนรหัสผ่าน', function () { show('change'); });
+      add('au-2fa', 'fa-mobile-screen', 'ยืนยันตัวตน 2 ชั้น', function () { show(hasTotp ? 'totpOff' : 'totpOn'); });
+    }
     add('au-out', 'fa-right-from-bracket', 'ออกจากระบบ', async function () {
       try { await post({ action: 'logout', session: token() }); } catch (e) { console.warn(e.message); }
       token(''); location.reload();
@@ -155,7 +212,7 @@ var MSAuth = (function () {
       if (resetToken) await signIn('reset');
       if (!token()) await signIn('login');
       var r = await post({ action: 'data', session: token() });
-      if (r.ok) { close(); buttons(r.admin); return r; }
+      if (r.ok) { close(); buttons(r.admin, r.totp); return r; }
       if (r.auth !== false) throw new Error(r.message);
       token('');
     }
@@ -174,7 +231,7 @@ var MSAuth = (function () {
       if (!token()) await signIn('login');
       var r;
       try { r = await post({ action: 'whoami', session: token() }); } catch (e) { await signIn('login', 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองใหม่'); continue; }
-      if (r.ok) { close(); buttons(r.admin); return; }
+      if (r.ok) { close(); buttons(r.admin, r.totp); return; }
       token('');
     }
   }

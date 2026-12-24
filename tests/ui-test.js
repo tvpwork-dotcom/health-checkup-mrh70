@@ -15,14 +15,15 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
-  let primaryDown = false, served = ds, gate = null, isAdminNow = true, authDelay = 0;
+  let primaryDown = false, served = ds, gate = null, isAdminNow = true, authDelay = 0, twoStep = '';
   const authCalls = [];
   await ctx.route(/^https:\/\//, route => {
     const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
     if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
     if (u.includes('AKfycbwISnVZpvV0HIrbc')) { // ระบบสมาชิกจำลอง ไม่เรียกของจริง
       const q = JSON.parse(route.request().postData() || '{}'); authCalls.push(q.action);
-      const a = q.action === 'login' ? (q.password === 'Test123456' && q.site === 'v1' ? { ok: true, session: 'tok-test' } : { ok: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' }) : q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
+      const otp = () => !twoStep ? { ok: true, session: 'tok-test' } : twoStep === 'setup' && !q.code ? { ok: false, need: 'setup', secret: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://totp/test?secret=ABCDEFGHIJKLMNOP' } : q.code === '123456' ? { ok: true, session: 'tok-test' } : { ok: false, need: twoStep, message: q.code ? 'รหัส 6 หลักไม่ถูกต้อง' : 'กรอกรหัสจากแอป', secret: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://totp/test?secret=ABCDEFGHIJKLMNOP' };
+      const a = q.action === 'totpStart' ? { ok: true, secret: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://totp/test?secret=ABCDEFGHIJKLMNOP' } : q.action === 'totpEnable' ? { ok: q.code === '123456', message: 'เปิดใช้แล้ว' } : q.action === 'login' ? (q.password === 'Test123456' && q.site === 'v1' ? otp() : { ok: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' }) : q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
       const reply = () => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
       return authDelay ? new Promise(res => setTimeout(res, authDelay)).then(reply) : reply();
     }
@@ -336,6 +337,34 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await page.locator('#au-change').isVisible() && await page.locator('.app').isVisible(), 'ล็อกอินสำเร็จ: เข้าดูได้ มีปุ่มเปลี่ยนรหัสผ่านและออกจากระบบ');
   await Promise.all([page.waitForEvent('load'), page.click('#au-out')]); await page.waitForSelector('#au');
   check(await page.evaluate(() => !localStorage.getItem('ms-v2-session')), 'ออกจากระบบ: กลับไปหน้าล็อกอิน');
+  // ยืนยันตัวตน 2 ชั้น
+  const signin = async () => { await page.fill('#au input[name=email]', 'tester@example.com'); await page.fill('#au input[name=password]', 'Test123456'); await page.click('#au .au-go'); };
+  twoStep = 'totp'; await signin(); await page.waitForSelector('#au input[name=code]');
+  check(await page.locator('#au-out').count() === 0, '2 ชั้น: ใส่รหัสผ่านถูกแล้วยังต้องกรอกรหัส 6 หลัก');
+  await page.fill('#au input[name=code]', '000000'); await page.click('#au .au-go');
+  await page.waitForFunction(() => document.querySelector('#au .au-msg').textContent.includes('ไม่ถูกต้อง'));
+  check(await page.locator('#au input[name=code]').count() === 1, '2 ชั้น: รหัสผิดเข้าไม่ได้');
+  await page.fill('#au input[name=code]', '123456'); await page.click('#au .au-go');
+  await page.waitForSelector('#au', { state: 'detached' });
+  check(await page.locator('#au-2fa').isVisible(), '2 ชั้น: รหัสถูกเข้าได้ มีปุ่มยืนยันตัวตน 2 ชั้น');
+  await page.click('#au-2fa'); await page.fill('#au input[name=password]', 'Test123456'); await page.click('#au .au-go');
+  await page.waitForSelector('#au .au-qr img');
+  check((await page.textContent('#au .au-secret')).includes('ABCD EFGH') && (await page.getAttribute('#au .au-qr img', 'src')).startsWith('data:image/'), '2 ชั้น: ตั้งค่าแสดง QR ที่วาดในเครื่องและรหัสตั้งค่า');
+  await page.screenshot({ path: path.join(shots, 'totp-setup.png') });
+  await page.setViewportSize({ width: 390, height: 800 });
+  check(await page.evaluate(() => document.getElementById('au').scrollWidth <= window.innerWidth + 2), '2 ชั้น: หน้าตั้งค่าบนมือถือไม่ล้นแนวนอน');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.fill('#au input[name=code]', '123456'); await page.click('#au .au-go');
+  await page.waitForFunction(() => (document.querySelector('#au .au-msg') || {}).textContent === 'เปิดใช้แล้ว');
+  check(true, '2 ชั้น: เปิดใช้จากปุ่มบนหัวเว็บได้');
+  await page.click('#au [data-go="close"]');
+  await Promise.all([page.waitForEvent('load'), page.click('#au-out')]); await page.waitForSelector('#au');
+  twoStep = 'setup'; await signin(); await page.waitForSelector('#au .au-qr img');
+  check(true, '2 ชั้น: ระบบบังคับตั้งค่า ขึ้นหน้า QR ตอนล็อกอิน');
+  await page.fill('#au input[name=code]', '123456'); await page.click('#au .au-go');
+  await page.waitForSelector('#au', { state: 'detached' });
+  twoStep = '';
+  await Promise.all([page.waitForEvent('load'), page.click('#au-out')]); await page.waitForSelector('#au');
   gate = { open: true, login_required: false };
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
   await page.waitForSelector('#sec-monitor, #sec-perf'); await page.waitForTimeout(500);
