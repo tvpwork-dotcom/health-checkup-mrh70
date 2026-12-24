@@ -551,11 +551,7 @@
         pdf.save('maesariang-onepage.pdf');
         return;
       }
-      var out = cv;
-      if (layout === 'p169') { // ขนาดมาตรฐานพอดี
-        out = document.createElement('canvas'); out.width = target; out.height = target * 9 / 16;
-        out.getContext('2d').drawImage(cv, 0, 0, out.width, out.height);
-      }
+      var out = frame169(cv, target, '#F0F4F8', 0); // ทุกรูปแบบได้ภาพ 16:9
       save(out.toDataURL('image/png'), 'maesariang-onepage-' + out.width + 'x' + out.height + '.png');
     });
   }
@@ -776,6 +772,25 @@
   }
 
   // ------------------------------------------------------------ ส่งออก
+  /** วางรูปลงกรอบ 16:9 โดยคงสัดส่วนเดิม (ไม่ตัด ไม่ยืด) */
+  function frame169(src, w, bg, pad) {
+    var h = w * 9 / 16, out = document.createElement('canvas'); out.width = w; out.height = h;
+    var g = out.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    var r = Math.min((w - 2 * pad) / src.width, (h - 2 * pad) / src.height);
+    g.drawImage(src, (w - src.width * r) / 2, (h - src.height * r) / 2, src.width * r, src.height * r);
+    return out;
+  }
+  /** บันทึกกราฟเป็น PNG 1920×1080: วาดกราฟใหม่ชั่วคราวในสัดส่วน 16:9 แล้วคืนขนาดเดิม */
+  function chartPng(id) {
+    var c = charts[id];
+    if (!c) return;
+    var pad = 40, dpr = c.options.devicePixelRatio, h = Math.max(680, c.height), w = Math.round(h * (1920 - 2 * pad) / (1080 - 2 * pad));
+    c.options.devicePixelRatio = Math.max(1, (1920 - 2 * pad) / w);
+    c.resize(w, h); c.update('none');
+    var out = frame169(c.canvas, 1920, '#fff', pad);
+    c.options.devicePixelRatio = dpr; c.resize(); c.update('none');
+    save(out.toDataURL('image/png'), 'maesariang-' + id + '.png');
+  }
   function save(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   function meta(period, measure) {
     return [['Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง'], period || ['ช่วงวันที่', rangeText()], ['สถานะ', measure || measureText()], ['ฐานเปรียบเทียบ', 'อำเภอแม่สะเรียง'],
@@ -908,7 +923,7 @@
       else if (d.pg) { view.pg = Number(d.pg); render(); }
       else if (d.sort) { var s = d.sort.split(':'), cur = sortState[s[0]]; sortState[s[0]] = { c: Number(s[1]), d: cur && cur.c === Number(s[1]) ? -cur.d : 1 }; render(); }
       else if (d.unit) { view.unit = d.unit; render(); var el = $('cU1'); if (el) el.closest('.card').scrollIntoView({ block: 'start' }); }
-      else if (d.png) { var c = charts[d.png]; if (c) { var cv = document.createElement('canvas'); cv.width = c.canvas.width; cv.height = c.canvas.height; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(c.canvas, 0, 0); save(cv.toDataURL('image/png'), 'maesariang-' + d.png + '.png'); } }
+      else if (d.png) chartPng(d.png);
     });
     content.addEventListener('toggle', function (ev) { if (ev.target.matches('details.data')) closed[ev.target.dataset.tid] = !ev.target.open; }, true);
     var timer = null;

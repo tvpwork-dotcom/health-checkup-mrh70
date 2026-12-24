@@ -94,7 +94,13 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await dl('[data-x="xlsx:tFac"]', 'ส่งออก Excel ตาราง');
   const c = fs.readFileSync(await dl('[data-x="csv:tFac"]', 'ส่งออก CSV'));
   check(c[0] === 0xEF && c[1] === 0xBB && c[2] === 0xBF, 'CSV มี BOM');
-  await dl('[data-png="cF1"]', 'ส่งออกกราฟ PNG');
+  const size = () => page.evaluate(() => { const c = document.getElementById('cF1'); return [c.clientWidth, c.clientHeight]; });
+  const before = await size();
+  const cpng = fs.readFileSync(await dl('[data-png="cF1"]', 'ส่งออกกราฟ PNG'));
+  check(cpng.readUInt32BE(16) === 1920 && cpng.readUInt32BE(20) === 1080, 'รูปกราฟ 1920×1080 (16:9)');
+  fs.writeFileSync(path.join(shots, 'chart-export.png'), cpng);
+  await page.waitForTimeout(300);
+  check(JSON.stringify(await size()) === JSON.stringify(before), 'บันทึกรูปแล้วกราฟบนหน้าเว็บกลับขนาดเดิม');
   const XLSX = require('xlsx'); const wb = XLSX.readFile(await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวด'));
   check(['เทียบค่าเฉลี่ย', 'หน่วยบริการ อ.แม่สะเรียง', 'ข้อมูลรายวัน'].every(n => wb.SheetNames.includes(n)), 'Excel มีชีตครบ (' + wb.SheetNames.length + ' ชีต)');
   check(XLSX.utils.sheet_to_json(wb.Sheets['หน่วยบริการ อ.แม่สะเรียง'], { header: 1 }).some(r => r[2] === '06859'), 'HCODE เก็บเลข 0 นำหน้าใน Excel');
@@ -237,6 +243,12 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     const over = await fits();
     check(over.length === 0, 'One Page ' + label + ' เนื้อหาไม่ล้นกรอบ ' + over.join(', '));
     await (await page.$('#onepage')).screenshot({ path: path.join(shots, 'onepage-' + layout + '.png') });
+  }
+  for (const layout of ['a4l', 'a4p']) {
+    await page.selectOption('#vLayout', layout); await page.waitForTimeout(300);
+    const img = fs.readFileSync(await dl('[data-op="hd"]', 'One Page PNG ' + layout));
+    check(img.readUInt32BE(16) === 1920 && img.readUInt32BE(20) === 1080, 'One Page ' + layout + ' ส่งออกภาพ 16:9');
+    fs.writeFileSync(path.join(shots, 'export-' + layout + '.png'), img);
   }
   await page.selectOption('#vLayout', 'p169');
   const credit = 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง';
