@@ -3,7 +3,11 @@
  * ใส่ใน <head> โดยไม่ใช้ defer:
  *   <script src="assets/js/site-gate.js"
  *           data-status="URL ไฟล์สถานะ|URL สำรอง" data-admin="URL หน้าผู้ดูแล"
- *           data-title="ชื่อระบบ" data-credit="ข้อความผู้พัฒนา"></script>
+ *           data-title="ชื่อระบบ" data-credit="ข้อความผู้พัฒนา"
+ *           data-auth="URL ระบบสมาชิก (เว็บแอปชุด Anyone)" data-members="URL หน้าสมาชิกของผู้ดูแล"></script>
+ *
+ * ผู้ดูแล: เปิดเว็บจากปุ่มในหน้าสมาชิก (#admin=รหัสใช้ครั้งเดียว) แล้วดูได้แม้ปิดปรับปรุง
+ * ทุกครั้งถามเซิร์ฟเวอร์ (whoami) ว่าโทเคนยังเป็นผู้ดูแล ถามไม่ได้ = ปิดตามปกติ
  *
  * ไฟล์สถานะ: {"open": true|false, "message": "...", "updated_at": "..."}
  * ปิดเฉพาะเมื่อ open === false; อ่านไฟล์ไม่ได้และไม่เคยรู้ว่าปิด = แสดงเว็บตามปกติ
@@ -18,6 +22,40 @@
   var KEY = 'hc-site-gate:' + urls[0];
   var EVERY = 60000, TIMEOUT = 4000;
   var root = document.documentElement, shown = false, latest = null;
+  var auth = attr('auth'), members = attr('members'), TOKEN = 'ms-v2-session';
+
+  function token(v) {
+    try {
+      if (v === undefined) return localStorage.getItem(TOKEN) || '';
+      if (v) localStorage.setItem(TOKEN, v); else localStorage.removeItem(TOKEN);
+    } catch (e) { return ''; }
+  }
+  function ask(body) {
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = stop && setTimeout(function () { stop.abort(); }, 20000);
+    // text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ไม่รองรับ
+    return fetch(auth, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: stop ? stop.signal : undefined })
+      .then(function (r) { return r.json(); }).then(function (r) { clearTimeout(timer); return r; });
+  }
+  function isAdmin() {
+    var t = token();
+    if (!auth || !t) return Promise.resolve(false);
+    return ask({ action: 'whoami', session: t }).then(function (r) { return !!(r && r.ok && r.admin === true); }).catch(function () { return false; });
+  }
+  /* ลิงก์จากหน้าสมาชิก: แลกรหัสใช้ครั้งเดียวเป็นโทเคน แล้วลบออกจากแถบที่อยู่ */
+  var entry = /^#admin=([A-Za-z0-9]+)$/.exec(location.hash);
+  if (auth && entry) {
+    history.replaceState(null, '', location.pathname + location.search);
+    window.MSEntry = ask({ action: 'enter', code: entry[1] }).then(function (r) { if (r.ok) token(r.session); }).catch(function () { /* เข้าไม่ได้ก็ใช้หน้าเว็บตามปกติ */ });
+  }
+  function badge() {
+    if (document.getElementById('sg-badge')) return;
+    var bar = document.createElement('div'); bar.id = 'sg-badge';
+    bar.textContent = 'เว็บไซต์ปิดปรับปรุงอยู่ คุณเห็นเพราะเข้าในฐานะผู้ดูแล ';
+    var out = document.createElement('button'); out.type = 'button'; out.textContent = 'ออกจากโหมดผู้ดูแล';
+    out.onclick = function () { ask({ action: 'logout', session: token() }).catch(function () {}).then(function () { token(''); location.reload(); }); };
+    bar.appendChild(out); document.body.appendChild(bar);
+  }
 
   var css = 'html.sg-wait body{visibility:hidden}' +
     'html.sg-closed body>*:not(#sg){display:none!important}' +
@@ -33,6 +71,9 @@
     '#sg .sg-msg{margin:14px auto 4px;padding:10px 16px;border-radius:12px;background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;white-space:pre-line;overflow-wrap:anywhere}' +
     '#sg .sg-admin{display:inline-block;margin-top:18px;padding:11px 24px;border-radius:12px;background:linear-gradient(135deg,#2563EB,#0891B2);color:#fff;font-weight:700;text-decoration:none;box-shadow:0 8px 20px rgba(37,99,235,.28)}' +
     '#sg .sg-admin:hover{filter:brightness(1.08)}#sg .sg-admin:focus-visible{outline:3px solid #F59E0B;outline-offset:3px}' +
+    '#sg .sg-members{display:block;margin-top:14px;font-size:.9rem;font-weight:700;color:#2563EB}' +
+    '#sg-badge{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99998;width:max-content;max-width:94vw;padding:8px 14px;border-radius:999px;background:#9A3412;color:#fff;font:600 .85rem "Noto Sans Thai",sans-serif;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.25)}' +
+    '#sg-badge button{margin-left:6px;border:0;border-radius:999px;padding:3px 10px;cursor:pointer;font:inherit;background:#fff;color:#9A3412}' +
     '#sg .sg-foot{margin:0 0 auto;font-size:.82rem;color:#64748B;max-width:640px}' +
     '#sg .g1{transform-origin:86px 70px;animation:sg-spin 9s linear infinite}#sg .g2{transform-origin:286px 176px;animation:sg-spin 7s linear infinite reverse}' +
     '#sg .bar{transform-origin:118px 0;animation:sg-load 2.8s ease-in-out infinite}' +
@@ -74,6 +115,10 @@
     if (title) add(card, 'p', 'sg-name', title);
     add(card, 'p', '', 'เรากำลังปรับปรุงระบบ กรุณากลับมาใหม่อีกครั้ง หน้านี้จะเปิดเองเมื่อพร้อมใช้งาน');
     if (state.message) add(card, 'p', 'sg-msg', String(state.message).slice(0, 300));
+    if (/^https:\/\//.test(members)) {
+      var m = add(card, 'a', 'sg-members', 'ผู้ดูแล: ล็อกอิน Gmail เพื่อดูเว็บระหว่างปรับปรุง');
+      m.href = members; m.target = '_blank'; m.rel = 'noopener';
+    }
     if (/^https:\/\//.test(admin)) {
       var a = add(card, 'a', 'sg-admin', 'สำหรับผู้ดูแลระบบ: เปิดหลังบ้าน');
       a.href = admin; a.target = '_blank'; a.rel = 'noopener';
@@ -102,14 +147,19 @@
     latest = state;
     if (state && state.open === false) {
       ready(function () {
-        if (latest !== state) return; // มีสถานะใหม่กว่าเข้ามาระหว่างรอหน้าโหลด
-        root.classList.add('sg-closed'); root.classList.remove('sg-wait');
-        draw(state); shown = true;
+        Promise.resolve(window.MSEntry).then(isAdmin).then(function (ok) {
+          if (latest !== state) return; // มีสถานะใหม่กว่าเข้ามาระหว่างรอ
+          if (ok) { if (shown) { location.reload(); return; } root.classList.remove('sg-wait'); badge(); return; }
+          root.classList.add('sg-closed'); root.classList.remove('sg-wait');
+          draw(state); shown = true;
+        });
       });
     } else if (shown) {
       location.reload(); // เปิดเว็บแล้ว: โหลดใหม่ให้กราฟวาดตามขนาดจริง
     } else {
       root.classList.remove('sg-wait');
+      var b = document.getElementById('sg-badge');
+      if (b) b.parentNode.removeChild(b);
     }
   }
   function check() {

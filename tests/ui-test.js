@@ -15,10 +15,16 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const ds = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/public-summary.json')));
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
-  let primaryDown = false, served = ds, gate = null;
+  let primaryDown = false, served = ds, gate = null, isAdminNow = true;
+  const authCalls = [];
   await ctx.route(/^https:\/\//, route => {
     const u = route.request().url(); const k = Object.keys(LIB).find(k => u.includes(k));
     if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
+    if (u.includes('AKfycbwISnVZpvV0HIrbc')) { // ระบบสมาชิกจำลอง ไม่เรียกของจริง
+      const q = JSON.parse(route.request().postData() || '{}'); authCalls.push(q.action);
+      const a = q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
+    }
     if (u.includes('site-status-')) return gate === null ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }) : route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(gate) });
     if (u.includes('public-summary.json')) {
       if (primaryDown && u.includes('datamindsets')) return route.fulfill({ status: 500, body: '' });
@@ -283,6 +289,21 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2 && document.getElementById('sg').scrollWidth <= window.innerWidth + 2), 'ปิดเว็บ: มือถือไม่ล้นแนวนอน');
   await page.screenshot({ path: path.join(shots, 'maintenance-mobile.png') });
   await page.setViewportSize({ width: 1440, height: 1000 });
+  // ผู้ดูแลดูได้แม้ปิดปรับปรุง
+  check((await page.locator('#sg a.sg-members').getAttribute('href')).startsWith('https://script.google.com/') && authCalls.length === 0, 'ปิดเว็บ: มีลิงก์หน้าสมาชิก และคนทั่วไปไม่ถูกเรียกระบบสมาชิก');
+  const enter = async code => { await page.goto('about:blank'); await page.goto(base + '#admin=' + code); };
+  await enter('bad999'); await page.waitForSelector('#sg');
+  check(await page.locator('.app').isHidden() && !page.url().includes('admin='), 'รหัสผู้ดูแลผิด: ยังปิด และลบรหัสออกจากแถบที่อยู่');
+  await enter('good123'); await page.waitForSelector('#sg-badge'); await page.waitForSelector('#sec-monitor, #sec-perf');
+  check(await page.locator('.app').isVisible() && await page.locator('#sg').count() === 0 && !page.url().includes('admin='), 'ผู้ดูแล: ดูเว็บได้แม้ปิดปรับปรุง มีแถบแจ้งว่าปิดอยู่');
+  await page.screenshot({ path: path.join(shots, 'maintenance-admin.png') });
+  isAdminNow = false;
+  await page.reload(); await page.waitForSelector('#sg');
+  check(await page.locator('.app').isHidden(), 'สิทธิ์ผู้ดูแลถูกถอน: กลับเป็นหน้าปิด');
+  isAdminNow = true;
+  await page.reload(); await page.waitForSelector('#sg-badge');
+  await Promise.all([page.waitForEvent('load'), page.click('#sg-badge button')]); await page.waitForSelector('#sg');
+  check(await page.evaluate(() => !localStorage.getItem('ms-v2-session')) && authCalls.includes('logout'), 'ออกจากโหมดผู้ดูแล: ลบโทเคนและเห็นหน้าปิด');
   gate = { open: true };
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
   await page.waitForSelector('#sec-monitor, #sec-perf');
