@@ -74,6 +74,7 @@
     var right = div('ig-col', [titles[1], div('ig-tables', tables)]);
     el.insertBefore(div('ig-body' + (tables.length > 1 ? ' split' : ''), [left, right]), el.querySelector('.ig-head').nextSibling);
     el.classList.add('ig-export');
+    if (window.exportStamp) { var s = doc.createElement('div'); s.className = 'ig-stamp'; s.textContent = window.exportStamp(); el.insertBefore(s, el.querySelector('.ig-foot')); }
     var w = 1600;
     for (var i = 0; i < 8; i++) {
       el.style.width = w + 'px';

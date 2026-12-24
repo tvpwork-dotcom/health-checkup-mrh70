@@ -53,3 +53,4 @@
 .ig-export .ig-scroll{flex:1;min-width:0;overflow:visible}
 .ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-scroll{align-self:stretch}
 .ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-table{height:100%}
+.ig-export .ig-stamp{margin-top:12px;text-align:center;font-weight:700;color:#1E3A8A;font-size:.95rem}

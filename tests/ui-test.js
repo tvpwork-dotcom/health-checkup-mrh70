@@ -161,13 +161,15 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   // อินโฟกราฟิกสรุปบนสุดของแท็บภาพรวม
   await go('monitor');
   const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:21 น.';
-  check((await page.textContent('#igShot .ig-foot')).includes(stamp), 'อินโฟกราฟิก (และรูปที่บันทึก) มีเวลาอัปเดตล่าสุด');
-  check((await csvRows('tInfo')).includes('"อัปเดตล่าสุด","23 ธันวาคม 2569 09:21 น."'), 'CSV มีเวลาอัปเดตล่าสุด');
+  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+  const csvInfo = await csvRows('tInfo');
+  check(csvInfo.slice(-3).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
   const X = require('xlsx'); const infoWb = X.readFile(await dl('[data-x="xlsx:tInfo"]', 'Excel สรุป'));
-  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).some(r => r[0] === 'อัปเดตล่าสุด' && r[1] === '23 ธันวาคม 2569 09:21 น.'), 'Excel มีเวลาอัปเดตล่าสุด');
+  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(-3).map(r => r[0]).join('|') === tail.join('|'), 'Excel ท้ายชีตมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
   await page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } }); });
   await page.click('[data-x="copy:tInfo"]');
-  check((await page.evaluate(() => window.__copied)).startsWith('อัปเดตล่าสุด\t23 ธันวาคม 2569 09:21 น.\n'), 'คัดลอกมีเวลาอัปเดตล่าสุด');
+  check((await page.evaluate(() => window.__copied)).endsWith(tail.join('\n')), 'คัดลอกท้ายข้อความมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(await page.evaluate(() => window.TablePNG.stamp()) === stamp, 'รูปที่บันทึกใช้เวลาอัปเดตล่าสุดเดียวกัน');
   const act = (a, b) => sum(src.map(u => u[a] - u[b]));
   const igNums = async sel => (await page.locator(sel).allTextContents()).map(t => Number(t.replace(/,/g, '')));
   check((await page.locator('#sec-monitor > *').first().getAttribute('class')).includes('ig-grid'), 'อินโฟกราฟิกอยู่บนสุดของแท็บภาพรวม');
@@ -177,8 +179,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await igNums('.ig-age b')).join() === ageWant.join() && ageWant.length === 7, 'ช่วงอายุครบ 7 กลุ่มและตรงกับข้อมูล');
   check(await page.locator('.ig-table tbody tr').count() === msr.length && (await page.locator('.ig-table tbody tr:has-text("น้ำดิบ") td').allTextContents()).slice(1).every(v => v === 'N/A'), 'ตารางครบ ' + msr.length + ' แห่ง หน่วยไม่มีข้อมูลเป็น N/A');
   check((await igNums('.ig-table tfoot td'))[0] === act('total', 'cancelled'), 'แถวยอดรวมของตารางตรง');
-  check((await page.textContent('#igShot .ig-refs')).includes('ข้อมูลผลการดำเนินงาน จากแหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข'), 'อ้างอิงอยู่ในกรอบที่บันทึกเป็นรูป');
-  check((await page.textContent('#igShot .ig-refs')).includes('ข้อมูลกลุ่มเป้าหมาย แหล่งข้อมูล: ฐานข้อมูล HDC. สสจ.มส. พ.ย.2569'), 'อ้างอิงมีแหล่งข้อมูลกลุ่มเป้าหมาย');
+  check(await page.locator('#igShot .ig-refs p').allTextContents().then(p => p.join('|')) === 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข|แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569', 'อ้างอิงมีแหล่งข้อมูลสองบรรทัดชุดใหม่');
   const info = await csvRows('tInfo');
   check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
   await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);
@@ -246,6 +247,44 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.click('details[data-tid="cCum"] summary'); await go('facility'); await go('monitor');
   check((await page.locator('details[data-tid="cCum"]').getAttribute('open')) === null, 'ซ่อนตารางแล้วยังซ่อนอยู่เมื่อกลับมาที่แท็บ');
   await dl('#exportAllBtn', 'ส่งออก Excel ทุกหมวดหลังเพิ่มตาราง');
+  // ปุ่ม PNG 16:9 ทุกแถบที่มี Excel/CSV/คัดลอก (ยกเว้นแถบของอินโฟกราฟิกที่มีปุ่มบันทึกรูปแล้ว)
+  const missing = [];
+  for (const t of tabs) {
+    await go(t); await page.waitForTimeout(200);
+    missing.push(...await page.evaluate(tab => Array.from(document.querySelectorAll('#content [data-x^="csv:"]')).filter(b => !b.closest('.ig-grid') && b.parentNode.querySelectorAll('.tp-png').length !== 1).map(b => tab + ':' + b.dataset.x), t));
+  }
+  check(missing.length === 0, 'ทุกตารางที่มี Excel/CSV/คัดลอก มีปุ่ม PNG หนึ่งปุ่ม ' + missing.join(', '));
+  const shot = async (sel, name) => {
+    const img = fs.readFileSync(await dl(sel, 'PNG ' + name));
+    check(img.readUInt32BE(16) === 3840 && img.readUInt32BE(20) === 2160, 'PNG ' + name + ' 3840×2160');
+    fs.writeFileSync(path.join(shots, 'table-' + name + '.png'), img);
+  };
+  await go('perf'); await shot('#sec-perf .tools:has([data-x="csv:tHeat"]) .tp-png', 'calendar'); await shot('[data-logpng]', 'log');
+  await go('facility'); await shot('#sec-facility .tools:has([data-x="csv:tFac"]) .tp-png', 'facility');
+  check(await page.locator('#content [hidden] table').count() === 0, 'ไม่มีตารางชั่วคราวค้างหลังบันทึกรูป');
+  await go('onepage');
+  check(await page.locator('#sec-onepage .tools:has(#vLayout) .tp-png').count() === 0, 'แถบ One Page มีเฉพาะปุ่มรูปเดิม');
+  // กราฟทุกตัวมีปุ่ม PNG และบันทึกได้ 16:9 จริง
+  let charts = 0; const bad = [];
+  for (const t of tabs) {
+    await go(t); await page.waitForTimeout(200);
+    const ids = await page.evaluate(() => Array.from(document.querySelectorAll('#content canvas')).map(c => c.id));
+    for (const id of ids) {
+      const btn = page.locator('#content button[data-png="' + id + '"]');
+      if (await btn.count() !== 1 || !(await btn.isVisible())) { bad.push(t + ':' + id + ' ไม่มีปุ่ม'); continue; }
+      const size = () => page.evaluate(id => { const c = document.getElementById(id); return c.clientWidth + 'x' + c.clientHeight; }, id);
+      const before = await size();
+      const [d] = await Promise.all([page.waitForEvent('download'), btn.click()]);
+      const img = fs.readFileSync(await d.path());
+      if (img.readUInt32BE(16) !== 3840 || img.readUInt32BE(20) !== 2160) bad.push(t + ':' + id + ' ขนาดผิด');
+      if (id === 'oD' || id === 'oT') fs.writeFileSync(path.join(shots, 'chart-' + id + '.png'), img);
+      await page.waitForTimeout(150);
+      if (await size() !== before) bad.push(t + ':' + id + ' ขนาดบนหน้าเปลี่ยน ' + before + ' → ' + await size());
+      if (await page.locator('#content .tp-chart-png').count()) bad.push(t + ' มีปุ่มกราฟซ้ำ');
+      charts++;
+    }
+  }
+  check(charts > 0 && bad.length === 0, 'กราฟทุกตัว (' + charts + ') ส่งออก PNG 3840×2160 ได้ ' + bad.join(', '));
   await go('onepage');
   const fits = () => page.evaluate(() => Array.from(document.querySelectorAll('#onepage, #onepage .op-card')).filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => e.id || e.querySelector('h4').textContent));
   for (const [layout, label] of [['p169', '16:9'], ['a4l', 'A4 แนวนอน'], ['a4p', 'A4 แนวตั้ง']]) {
