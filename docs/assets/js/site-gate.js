@@ -10,6 +10,7 @@
  * ทุกครั้งถามเซิร์ฟเวอร์ (whoami) ว่าโทเคนยังเป็นผู้ดูแล ถามไม่ได้ = ปิดตามปกติ
  *
  * ไฟล์สถานะ: {"open": true|false, "message": "...", "updated_at": "..."}
+ * บังคับล็อกอิน: ฟิลด์ "login_required": true ในไฟล์เดียวกัน (auth.js อ่านผ่าน window.MSStatus) ไม่มีฟิลด์ = ไม่บังคับ
  * ปิดเฉพาะเมื่อ open === false; อ่านไฟล์ไม่ได้และไม่เคยรู้ว่าปิด = แสดงเว็บตามปกติ
  * เป็นการซ่อนหน้าจอเท่านั้น ไม่ได้ปกป้องข้อมูล สิทธิ์เปิด/ปิดตรวจที่หลังบ้าน (GAS) ฝั่งเซิร์ฟเวอร์
  */
@@ -143,7 +144,14 @@
     return get(urls[i]).catch(function () { return read(i + 1); });
   }
 
+  var answer, required;
+  window.MSStatus = new Promise(function (ok) { answer = ok; });
   function apply(state) {
+    // ค่าบังคับล็อกอินเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่ให้มีผล
+    var need = !!(state && state.login_required === true);
+    if (required !== undefined && state && need !== required) { location.reload(); return; }
+    if (state) required = need;
+    answer(state);
     latest = state;
     if (state && state.open === false) {
       ready(function () {
@@ -172,7 +180,7 @@
   var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   root.classList.add('sg-wait');
   var last = recall();
-  if (last && last.open === false) apply(last);
+  if (last && last.open === false) { apply(last); required = undefined; }
   check();
   // เครือข่ายช้า ไม่ให้หน้าว่างค้าง แต่ถ้ารู้แล้วว่าปิดอยู่ ต้องรอผลตรวจผู้ดูแล ไม่เผยหน้าเว็บก่อน
   setTimeout(function () { if (!shown && !(latest && latest.open === false)) root.classList.remove('sg-wait'); }, TIMEOUT + 1000);

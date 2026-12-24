@@ -22,7 +22,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
     if (k) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'node_modules', LIB[k])) });
     if (u.includes('AKfycbwISnVZpvV0HIrbc')) { // ระบบสมาชิกจำลอง ไม่เรียกของจริง
       const q = JSON.parse(route.request().postData() || '{}'); authCalls.push(q.action);
-      const a = q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
+      const a = q.action === 'login' ? (q.password === 'Test123456' && q.site === 'v1' ? { ok: true, session: 'tok-test' } : { ok: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' }) : q.action === 'enter' ? { ok: q.code === 'good123', session: 'tok-test' } : q.action === 'whoami' ? { ok: q.session === 'tok-test', admin: isAdminNow } : { ok: true };
       const reply = () => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
       return authDelay ? new Promise(res => setTimeout(res, authDelay)).then(reply) : reply();
     }
@@ -318,6 +318,32 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   gate = null;
   await page.reload(); await page.waitForSelector('#sec-monitor, #sec-perf');
   check(await page.locator('.app').isVisible(), 'ไม่มีไฟล์สถานะ: เว็บเปิดตามปกติ');
+  // บังคับล็อกอิน (ระบบสมาชิกจำลอง)
+  check(await page.locator('#au').count() === 0, 'ไม่ได้บังคับล็อกอิน: เข้าดูได้เลย');
+  gate = { open: true, login_required: true };
+  await page.reload(); await page.waitForSelector('#au');
+  check((await page.textContent('#au')).includes('เข้าสู่ระบบ') && await page.locator('#au [data-go="register"], #au [data-go="forgot"]').count() === 2, 'บังคับล็อกอิน: ขึ้นหน้าเข้าสู่ระบบ มีลงทะเบียนและลืมรหัสผ่าน');
+  await page.screenshot({ path: path.join(shots, 'login.png') });
+  await page.setViewportSize({ width: 390, height: 800 });
+  check(await page.evaluate(() => document.getElementById('au').scrollWidth <= window.innerWidth + 2), 'หน้าล็อกอินบนมือถือไม่ล้นแนวนอน');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.fill('#au input[name=email]', 'tester@example.com'); await page.fill('#au input[name=password]', 'Wrong123456'); await page.click('#au .au-go');
+  await page.waitForFunction(() => document.querySelector('#au .au-msg').textContent.includes('ไม่ถูกต้อง'));
+  check(await page.locator('#au').count() === 1, 'รหัสผ่านผิด: ยังอยู่หน้าล็อกอิน');
+  isAdminNow = false;
+  await page.fill('#au input[name=password]', 'Test123456'); await page.click('#au .au-go');
+  await page.waitForSelector('#au', { state: 'detached' }); await page.waitForSelector('#au-out');
+  check(await page.locator('#au-change').isVisible() && await page.locator('.app').isVisible(), 'ล็อกอินสำเร็จ: เข้าดูได้ มีปุ่มเปลี่ยนรหัสผ่านและออกจากระบบ');
+  await Promise.all([page.waitForEvent('load'), page.click('#au-out')]); await page.waitForSelector('#au');
+  check(await page.evaluate(() => !localStorage.getItem('ms-v2-session')), 'ออกจากระบบ: กลับไปหน้าล็อกอิน');
+  gate = { open: true, login_required: false };
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
+  await page.waitForSelector('#sec-monitor, #sec-perf'); await page.waitForTimeout(500);
+  check(await page.locator('#au').count() === 0, 'ปิดบังคับล็อกอิน: หน้าเดิมกลับมาเอง');
+  gate = null; isAdminNow = true;
+  await page.goto(base + '?login=test'); await page.waitForSelector('#au');
+  check(true, 'เปิดด้วย ?login=test ดูหน้าล็อกอินได้');
+  await page.goto(base); await page.waitForSelector('#sec-monitor, #sec-perf');
   primaryDown = true;
   await page.click('#refreshBtn'); await page.waitForTimeout(800);
   check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');
