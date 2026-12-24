@@ -47,11 +47,33 @@
   function flt() { return { i0: S.i0, i1: S.i1, status: S.status, age: -1, gender: '' }; }
   function defaults() { return { i0: 0, i1: DS.dates.length - 1, status: 'total' }; }
   function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }
-  /** แท็บ Monitor ผลการดำเนินงาน ดูครั้งละ 1 เดือน (ค่าเริ่มต้น = เดือนล่าสุดที่มีข้อมูล) */
-  function months() { return DS.dates.map(function (d) { return d.slice(0, 7); }).filter(function (m, i, a) { return a.indexOf(m) === i; }); }
-  function month() { var a = months(); return a.indexOf(view.month) >= 0 ? view.month : a[a.length - 1]; }
+  /** ปฏิทินของแท็บ Monitor: เลือกปี พ.ศ. แล้วเลือก 1 เดือน หรือทั้งปี; view.month = 'YYYY-MM' | 'YYYY-all' | '' (เดือนล่าสุดที่มีข้อมูล) */
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  function months() { return uniq(DS.dates.map(function (d) { return d.slice(0, 7); })); }
+  function years() { return uniq(months().map(function (m) { return m.slice(0, 4); })); }
+  function isYear(p) { return p.slice(5) === 'all'; }
+  function period() {
+    var v = view.month, a = months();
+    if (a.indexOf(v) >= 0 || (v && isYear(v) && years().indexOf(v.slice(0, 4)) >= 0)) return v;
+    return a[a.length - 1];
+  }
   function monthText(m) { return D.dateFull(m + '-01').replace(/^\d+ /, ''); }
-  function monthDays() { var m = month(), out = []; DS.dates.forEach(function (d, i) { if (d.slice(0, 7) === m) out.push(i); }); return out; }
+  function beYear(p) { return Number(p.slice(0, 4)) + 543; }
+  function periodText(p) { return isYear(p) ? 'ทั้งปี ' + beYear(p) : monthText(p); }
+  function daysOf(key) { var out = []; DS.dates.forEach(function (d, i) { if (d.indexOf(key) === 0) out.push(i); }); return out; }
+  function monthShort(m) { return D.dateShort(m + '-01').split(' ')[1]; }
+  /** คอลัมน์ของปฏิทิน: รายวันของเดือนที่เลือก หรือ 12 เดือนของปีที่เลือก (เดือนที่ไม่มีข้อมูล = ไม่มีวัน) */
+  function heatColumns(p) {
+    var partial = function (idx) { return idx.some(function (i) { return DS.dates[i] === DS.partial_date; }); };
+    if (isYear(p)) return ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(function (n) {
+      var key = p.slice(0, 4) + '-' + n, idx = daysOf(key);
+      return { idx: idx, label: monthText(key), big: monthShort(key), small: String(beYear(p)), partial: partial(idx), weekend: false };
+    });
+    return daysOf(p).map(function (i) {
+      var d = DS.dates[i], w = new Date(d + 'T00:00:00Z').getUTCDay();
+      return { idx: [i], label: D.dateFull(d), short: D.dateShort(d), big: String(Number(d.slice(8))), small: D.dateAxis(d).replace(/^\d+ /, ''), partial: partial([i]), weekend: w === 0 || w === 6 };
+    });
+  }
   function rangeText() { return D.dateFull(DS.dates[S.i0]) + ' – ' + D.dateFull(DS.dates[S.i1]); }
   function measureText() { return C.STATUS_LABEL[S.status]; }
   /** ดัชนีวันเริ่มของปุ่มช่วงด่วน (all, month = เดือนของวันล่าสุด, หรือจำนวนวันย้อนหลัง) */
@@ -306,22 +328,20 @@
 
   // ------------------------------------------------------------ Monitor ผลการดำเนินงาน (ปฏิทินรายวันเต็มแท็บ)
   function renderPerf() {
-    var m = month(), idx = monthDays(), f = { i0: idx[0], i1: idx[idx.length - 1], status: 'active', age: -1, gender: '' };
+    var p = period(), idx = daysOf(isYear(p) ? p.slice(0, 4) : p), f = { i0: idx[0], i1: idx[idx.length - 1], status: 'active', age: -1, gender: '' };
     var list = MD.units.map(function (u) { return { u: u, v: C.value(u, DS, f) }; })
       .sort(function (a, b) { return (b.v === null ? -1 : b.v) - (a.v === null ? -1 : a.v); });
-    var d = heatData(list, idx), sum = C.metrics(MD.base, DS, f), label = monthText(m);
-    tables.tHeat = { title: 'ปฏิทินรายวัน ' + label, period: ['เดือน', label], measure: 'ลงทะเบียนจริง (หักยกเลิกแล้ว)', cols: [T('หน่วยบริการ'), N('รวมจริงทั้งเดือน')].concat(idx.map(function (i) { return N(D.dateShort(DS.dates[i])); })),
-      rows: d.rows.map(function (r) { return [r.name, r.total].concat(r.values); }).concat([[d.label, d.total].concat(d.day)]) };
-    var picker = '<span class="month-pick"><label for="vMonth">เดือน</label><select id="vMonth">' + months().slice().reverse().map(function (x) { return opt(x, monthText(x), x === m); }).join('') + '</select>' +
-      '</span>';
-    // ตัวเลือกเดือนอยู่ซ้ายบนของการ์ด บรรทัดเดียวกับปุ่มส่งออก (ตำแหน่งเดียวกับหน้าจังหวัด)
-    var bar = exportBar('tHeat', '').replace(/<b style="margin-right:auto">.*?<\/b>/, picker);
-    var sub = 'เดือน' + label + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + n0(sum.active) + ' คน (ก่อนหักยกเลิก ' + n0(sum.total) + ' · ยกเลิก ' + n0(sum.cancelled) + ')';
+    var cols = heatColumns(p), d = heatData(list, cols), sum = C.metrics(MD.base, DS, f), label = periodText(p), unit = isYear(p) ? 'ทั้งปี' : 'ทั้งเดือน';
+    tables.tHeat = { title: 'ปฏิทิน ' + label, period: isYear(p) ? ['ปี', String(beYear(p))] : ['เดือน', label], measure: 'ลงทะเบียนจริง (หักยกเลิกแล้ว)',
+      cols: [T('หน่วยบริการ'), N('รวมจริง' + unit)].concat(cols.map(function (c) { return N(c.short || c.label); }), [N('รวม')]),
+      rows: d.rows.map(function (r) { return [r.name, r.total].concat(r.values, [r.total]); }).concat([[d.label, d.total].concat(d.day, [d.total])]) };
+    // ตัวเลือกปี/เดือนอยู่ซ้ายบนของการ์ด บรรทัดเดียวกับปุ่มส่งออก
+    var bar = exportBar('tHeat', '').replace(/<b style="margin-right:auto">.*?<\/b>/, periodPicker(p));
+    var sub = (isYear(p) ? label : 'เดือน' + label) + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + n0(sum.active) + ' คน (ก่อนหักยกเลิก ' + n0(sum.total) + ' · ยกเลิก ' + n0(sum.cancelled) + ')';
     return '<div class="main-grid">' +
-      card('blue', 'col-12', 'ปฏิทินการลงทะเบียนจริงรายวัน อำเภอแม่สะเรียง', sub, bar + heat(list, idx)) +
+      card('blue', 'col-12', 'ปฏิทินการลงทะเบียนจริง' + (isYear(p) ? 'รายเดือน' : 'รายวัน') + ' อำเภอแม่สะเรียง', sub, bar + heat(list, p)) +
       logCard() + '</div>';
   }
-
   /** ตารางข้อมูลแยกรายวันของทุกหน่วย มีช่วงวันที่และจำนวนแถวต่อหน้าของตัวเอง (ไม่ผูกกับเดือนของปฏิทิน) */
   var PAGE_SIZES = [10, 25, 50, 100, 0]; // 0 = ทั้งหมด
   function logRange() {
@@ -604,42 +624,53 @@
   }
 
   // ------------------------------------------------------------ 6 หน่วยบริการ
-  /** ช่วงสีของปฏิทิน: สีเดียวไล่อ่อนไปเข้ม ใช้ช่วงคงที่ เพื่อให้เทียบข้ามวันและข้ามตารางได้ */
+  /** ช่วงสีของปฏิทิน: ใช้ช่วงคงที่ เพื่อให้เทียบข้ามวัน ข้ามเดือน และข้ามปีได้ (มุมมองทั้งปีใช้ช่วงของยอดรายเดือน) */
   var HEAT_BINS = [[1, '1–4'], [5, '5–19'], [20, '20–49'], [50, '50–99'], [100, '100 ขึ้นไป']];
-  function heatLevel(v) { var l = 0; HEAT_BINS.forEach(function (b, i) { if (v >= b[0]) l = i + 1; }); return l; }
-  /** ยอดรายวันของแต่ละหน่วย (ตามสถานะที่เลือก) พร้อมยอดรวมรายหน่วยและยอดรวมรายวัน; หน่วยที่ไม่มีข้อมูลไม่นับเป็นศูนย์ */
-  function heatData(list, idx) {
+  var MONTH_BINS = [[1, '1–19'], [20, '20–49'], [50, '50–99'], [100, '100–499'], [500, '500 ขึ้นไป']];
+  function heatLevel(v, bins) { var l = 0; bins.forEach(function (b, i) { if (v >= b[0]) l = i + 1; }); return l; }
+  /** ยอดลงทะเบียนจริงของแต่ละหน่วยต่อคอลัมน์ พร้อมยอดรวมรายหน่วยและยอดรวมรายคอลัมน์; ไม่มีข้อมูลไม่นับเป็นศูนย์ */
+  function heatData(list, cols) {
     var add = function (a) { return a.length ? C.sum(a) : null; };
     var rows = list.map(function (x) {
       var d = D.daily(x.u, 'active');
-      return { name: x.u.name, values: idx.map(function (i) { return d ? d[i] : null; }), total: d ? C.sum(idx.map(function (i) { return d[i]; })) : null };
+      var values = cols.map(function (c) { return d && c.idx.length ? C.sum(c.idx.map(function (i) { return d[i]; })) : null; });
+      return { name: x.u.name, values: values, total: d ? add(values.filter(function (v) { return v !== null; })) : null };
     });
     var has = rows.filter(function (r) { return r.total !== null; });
     return {
       rows: rows,
-      day: idx.map(function (_, k) { return add(has.map(function (r) { return r.values[k]; })); }),
+      day: cols.map(function (c, k) { return c.idx.length ? add(has.map(function (r) { return r.values[k]; })) : null; }),
       total: add(has.map(function (r) { return r.total; })),
       label: 'รวมทั้งอำเภอ'
     };
   }
-  function heat(list, idx) {
-    var h = heatData(list, idx);
-    var weekend = function (i) { var w = new Date(DS.dates[i] + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? ' we' : ''; };
-    var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">รวมจริง<small class="th-my">ทั้งเดือน</small></th>' + idx.map(function (i) { return '<th class="d' + weekend(i) + '" title="' + esc(D.dateFull(DS.dates[i])) + '">' + Number(DS.dates[i].slice(8)) + '<small class="th-my">' + esc(D.dateAxis(DS.dates[i]).replace(/^\d+ /, '')) + (DS.dates[i] === DS.partial_date ? ' *' : '') + '</small></th>'; }).join('') + '</tr>';
+  function heat(list, p) {
+    var cols = heatColumns(p), h = heatData(list, cols), bins = isYear(p) ? MONTH_BINS : HEAT_BINS, unit = isYear(p) ? 'ทั้งปี' : 'ทั้งเดือน';
+    var sumCell = function (v) { return '<td class="sumcol">' + (v === null ? 'N/A' : n0(v)) + '</td>'; };
+    var sumHead = '<th class="sumcol">รวมจริง<small class="th-my">' + unit + '</small></th>';
+    var head = '<tr><th class="name">หน่วยบริการ</th>' + sumHead + cols.map(function (c) { return '<th class="d' + (c.weekend ? ' we' : '') + '" title="' + esc(c.label) + '">' + c.big + '<small class="th-my">' + esc(c.small) + (c.partial ? ' *' : '') + '</small></th>'; }).join('') + sumHead + '</tr>';
     var body = h.rows.map(function (r) {
-      return '<tr><th class="name">' + esc(r.name) + '</th><td class="sumcol">' + (r.total === null ? 'N/A' : n0(r.total)) + '</td>' + idx.map(function (i, k) {
-        var v = r.values[k];
+      return '<tr><th class="name">' + esc(r.name) + '</th>' + sumCell(r.total) + r.values.map(function (v, k) {
         if (v === null) return '<td class="na" title="ไม่มีข้อมูล">–</td>';
-        return '<td class="l' + heatLevel(v) + '" title="' + esc(r.name + ' · ' + D.dateFull(DS.dates[i]) + ' · ' + n0(v) + ' คน') + '">' + (v > 0 ? n0(v) : '') + '</td>';
-      }).join('') + '</tr>';
+        return '<td class="l' + heatLevel(v, bins) + '" title="' + esc(r.name + ' · ' + cols[k].label + ' · ' + n0(v) + ' คน') + '">' + (v > 0 ? n0(v) : '') + '</td>';
+      }).join('') + sumCell(r.total) + '</tr>';
     }).join('');
-    var foot = '<tr class="total"><th class="name">' + h.label + '</th><td class="sumcol">' + (h.total === null ? 'N/A' : n0(h.total)) + '</td>' + idx.map(function (i, k) {
-      var v = h.day[k];
-      return '<td title="' + esc(h.label + ' · ' + D.dateFull(DS.dates[i]) + (v === null ? ' · ไม่มีข้อมูล' : ' · ' + n0(v) + ' คน')) + '">' + (v === null ? '–' : n0(v)) + '</td>';
-    }).join('') + '</tr>';
-    var legend = '<div class="heat-legend"><span class="lg-title">ลงทะเบียนจริงต่อวัน (คน)</span><span><i class="l0"></i>0</span>' + HEAT_BINS.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
-    var partial = idx.some(function (i) { return DS.dates[i] === DS.partial_date; });
-    return legend + '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div><p class="method">หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * วันที่ยังไม่จบวัน' : '') + ' · แสดงเฉพาะวันที่มีข้อมูลในเดือนที่เลือก</p>';
+    var foot = '<tr class="total"><th class="name">' + h.label + '</th>' + sumCell(h.total) + h.day.map(function (v, k) {
+      return '<td title="' + esc(h.label + ' · ' + cols[k].label + (v === null ? ' · ไม่มีข้อมูล' : ' · ' + n0(v) + ' คน')) + '">' + (v === null ? '–' : n0(v)) + '</td>';
+    }).join('') + sumCell(h.total) + '</tr>';
+    var legend = '<div class="heat-legend"><span class="lg-title">ลงทะเบียนจริงต่อ' + (isYear(p) ? 'เดือน' : 'วัน') + ' (คน)</span><span><i class="l0"></i>0</span>' + bins.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span></div>';
+    var partial = cols.some(function (c) { return c.partial; });
+    var note = isYear(p) ? 'เดือนที่ไม่มีข้อมูลแสดง – ไม่นับเป็นศูนย์' + (partial ? ' · * เดือนที่มีวันยังไม่จบ' : '')
+      : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (partial ? ' · * วันที่ยังไม่จบวัน' : '') + ' · แสดงเฉพาะวันที่มีข้อมูลในเดือนที่เลือก';
+    return legend + '<div class="heat-wrap"><table class="heat"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div><p class="method">' + note + '</p>';
+  }
+  /** ตัวเลือกเวลา: ปี พ.ศ. แล้วปุ่มเดือน (เดือนที่ไม่มีข้อมูลกดไม่ได้) หรือทั้งปี */
+  function periodPicker(p) {
+    var y = p.slice(0, 4), has = months();
+    var btn = function (value, text, off) { return '<button type="button" class="mbtn" data-ym="' + value + '" aria-pressed="' + (value === p) + '"' + (off ? ' disabled title="ไม่มีข้อมูล"' : '') + '>' + text + '</button>'; };
+    return '<span class="month-pick"><label for="vYear">ปี พ.ศ.</label><select id="vYear">' + years().slice().reverse().map(function (x) { return opt(x, String(Number(x) + 543), x === y); }).join('') + '</select>' +
+      '<span class="mbtns" role="group" aria-label="เลือกเดือน">' + ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(function (n) { var k = y + '-' + n; return btn(k, monthShort(k), has.indexOf(k) < 0); }).join('') +
+      btn(y + '-all', 'ทั้งปี', false) + '</span></span>';
   }
   function renderFacility() {
     var all = D.facilities(MD, flt()), q = view.search.trim().toLowerCase();
@@ -761,7 +792,7 @@
   }
   function header() {
     var v = C.validate(DS), src = MD.units.filter(function (u) { return u.in_source; }).length;
-    var rows = [['ข้อมูล ณ วันที่', D.dateFull(DS.end) + (DS.partial_date ? ' (ระหว่างวัน)' : '')], ['อัปเดตล่าสุด', D.dateTimeFull(DS.published_at || DS.fetched_at)], current === 'perf' ? ['เดือนที่เลือก', monthText(month())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
+    var rows = [['ข้อมูล ณ วันที่', D.dateFull(DS.end) + (DS.partial_date ? ' (ระหว่างวัน)' : '')], ['อัปเดตล่าสุด', D.dateTimeFull(DS.published_at || DS.fetched_at)], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
     $('metaBox').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
     $('footBatch').textContent = DS.batch_id || '–';
   }
@@ -821,11 +852,12 @@
     $('refreshBtn').addEventListener('click', load);
     var content = $('content');
     content.addEventListener('click', function (ev) {
-      var t = ev.target.closest('[data-x],[data-sort],[data-unit],[data-png],[data-op],[data-pg]');
+      var t = ev.target.closest('[data-x],[data-sort],[data-unit],[data-png],[data-op],[data-pg],[data-ym]');
       if (!t) return;
       var d = t.dataset;
       if (d.op) exportOnepage(d.op);
       else if (d.x) { var p = d.x.split(':'); exportTable(p[0], p[1]); }
+      else if (d.ym) { view.month = d.ym; render(); }
       else if (d.pg) { view.pg = Number(d.pg); render(); }
       else if (d.sort) { var s = d.sort.split(':'), cur = sortState[s[0]]; sortState[s[0]] = { c: Number(s[1]), d: cur && cur.c === Number(s[1]) ? -cur.d : 1 }; render(); }
       else if (d.unit) { view.unit = d.unit; render(); var el = $('cU1'); if (el) el.closest('.card').scrollIntoView({ block: 'start' }); }
@@ -848,7 +880,12 @@
       }
       if (id === 'vScope') { view.scope = val; render(); return; }
       if (id === 'vSize') { view.size = Number(val); view.pg = 1; render(); return; }
-      var map = { vMonth: 'month', vLayout: 'layout', vTrend: 'trend', vType: 'type', vState: 'state' };
+      if (id === 'vYear') { // ดูทั้งปีอยู่ก็ดูทั้งปีต่อ; ดูรายเดือนอยู่ เลือกเดือนเดิมถ้ามีข้อมูล ไม่มีใช้เดือนล่าสุดของปีนั้น
+        var was = period(), inYear = months().filter(function (m) { return m.slice(0, 4) === val; }), same = val + was.slice(4);
+        view.month = isYear(was) ? val + '-all' : (inYear.indexOf(same) >= 0 ? same : inYear[inYear.length - 1]);
+        render(); return;
+      }
+      var map = { vLayout: 'layout', vTrend: 'trend', vType: 'type', vState: 'state' };
       if (map[ev.target.id]) { view[map[ev.target.id]] = ev.target.value; render(); }
     });
     load();

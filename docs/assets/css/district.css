@@ -112,7 +112,12 @@ details.data .table-wrap{max-height:300px;overflow:auto}
 .onepage .op-card ul li b{color:#2563EB}
 .month-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-right:auto}
 .month-pick label{font-weight:700;color:var(--text-dark)}
-.month-pick select{height:44px;min-width:220px;padding:6px 12px;border:2px solid #2563EB;border-radius:10px;background:#fff;color:#1E3A8A;font:inherit;font-size:1.05rem;font-weight:700}
+.month-pick select{height:40px;min-width:96px;padding:4px 10px;border:2px solid #2563EB;border-radius:10px;background:#fff;color:#1E3A8A;font:inherit;font-size:1.05rem;font-weight:700}
+.mbtns{display:flex;flex-wrap:wrap;gap:6px}
+.mbtn{min-width:48px;height:40px;padding:0 10px;border:1px solid #BFDBFE;border-radius:10px;background:#EFF6FF;color:#1E3A8A;font:inherit;font-weight:700;cursor:pointer}
+.mbtn:hover:not(:disabled):not([aria-pressed="true"]){background:#DBEAFE}
+.mbtn[aria-pressed="true"]{background:linear-gradient(135deg,#2563EB,#0891B2);border-color:#2563EB;color:#fff}
+.mbtn:disabled{background:#F8FAFC;border-color:#E2E8F0;color:#B6C2D2;cursor:default}
 /* แท็บ Monitor ผลการดำเนินงาน: ปฏิทินเต็มพื้นที่ (แบบเดียวกับหน้าจังหวัด) */
 #sec-perf table.heat td{height:clamp(34px,4.6vh,64px);font-size:.95rem}
 #sec-perf table.heat tbody th.name,#sec-perf table.heat tfoot th.name{font-size:.95rem}

@@ -144,10 +144,10 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const all = ds.units.filter(u => u.in_source);
   const table = page.locator('#sec-perf table.heat'), dayWant = ds.dates.map((_, k) => sum(src.map(u => u.d[k] - u.dc[k])));
   const foot = await nums('#sec-perf table.heat tfoot td');
-  check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 1 && foot[0] === sum(dayWant) && foot.slice(1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
-  check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody td.sumcol')) === sum(dayWant), 'ปฏิทิน: ครบทุกหน่วย คอลัมน์รวมบวกได้ยอดอำเภอ');
+  check((await table.locator('tfoot th').textContent()) === 'รวมทั้งอำเภอ' && foot.length === ds.dates.length + 2 && foot[0] === sum(dayWant) && foot[foot.length - 1] === sum(dayWant) && foot.slice(1, -1).join() === dayWant.join(), 'ปฏิทิน: แถวรวมทั้งอำเภอรายวันตรงกับข้อมูล');
+  check(await table.locator('tbody tr').count() === msr.length && sum(await nums('#sec-perf table.heat tbody tr td:first-of-type')) === sum(dayWant) && sum(await nums('#sec-perf table.heat tbody tr td:last-of-type')) === sum(dayWant), 'ปฏิทิน: ครบทุกหน่วย คอลัมน์รวมซ้ายและขวาบวกได้ยอดอำเภอ');
   const rows = await csvRows('tHeat');
-  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r === '"สถานะ","ลงทะเบียนจริง (หักยกเลิกแล้ว)"') && rows.some(r => r.split('","').length === ds.dates.length + 2), 'ส่งออกปฏิทินครบทุกวันและมีแถวรวม');
+  check(rows.some(r => r.startsWith('"รวมทั้งอำเภอ","' + sum(dayWant) + '"')) && rows.some(r => r === '"สถานะ","ลงทะเบียนจริง (หักยกเลิกแล้ว)"') && rows.some(r => r.split('","').length === ds.dates.length + 3), 'ส่งออกปฏิทินครบทุกวัน มีแถวรวมและคอลัมน์รวมขวาสุด');
   // ตารางข้อมูลแยกรายวันใต้ปฏิทิน
   const logRows = () => page.locator('#sec-perf table.t tbody tr').count();
   const total = ds.dates.length * msr.length;
@@ -211,21 +211,32 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.setViewportSize({ width: 390, height: 800 });
   for (const t of tabs) { await go(t); check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'มือถือไม่ล้นแนวนอน ' + t); }
   await go('monitor'); await page.screenshot({ path: path.join(shots, 'mobile.png') });
-  // เลือกเดือน: เลื่อนวันที่ของ fixture ให้คร่อม 2 เดือน (เฉพาะในการทดสอบ)
-  const shift = s => s && new Date(Date.parse(s + 'T00:00:00Z') - 10 * 864e5).toISOString().slice(0, 10);
-  served = { ...ds, dates: ds.dates.map(shift), end: shift(ds.end), partial_date: shift(ds.partial_date) };
+  // หลายปี: เลื่อนวันที่ของ fixture ให้คร่อม ธ.ค. 2569 กับ ม.ค. 2570 (เฉพาะในการทดสอบ)
+  const shift = s => s && new Date(Date.parse(s + 'T00:00:00Z') + 20 * 864e5).toISOString().slice(0, 10);
+  served = { ...ds, dates: ds.dates.map(shift), start: shift(ds.start), end: shift(ds.end), partial_date: shift(ds.partial_date) };
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => { localStorage.clear(); location.hash = 'perf'; }); await page.reload(); await page.waitForSelector('#sec-perf table.heat');
-  check(await page.locator('.f-range').isHidden() && (await page.locator('#vMonth option').allTextContents()).join('|') === 'ธันวาคม 2569|พฤศจิกายน 2569', 'แท็บปฏิทินเลือกเดือน พ.ศ. แทนช่วงวันที่ เริ่มที่เดือนล่าสุด');
-  for (const m of ['2026-11', '2026-12']) {
-    await page.selectOption('#vMonth', m);
-    const days = served.dates.map((d, i) => d.startsWith(m) ? i : -1).filter(i => i >= 0), want = days.map(i => sum(src.map(u => u.d[i] - u.dc[i])));
-    const f = (await page.locator('#sec-perf table.heat tfoot td').allTextContents()).map(v => Number(v.replace(/[^\d]/g, '') || 0));
-    check(f.length === days.length + 1 && f[0] === sum(want) && f.slice(1).join() === want.join(), 'เดือน ' + m + ': แสดงเฉพาะ ' + days.length + ' วันของเดือนนั้น ยอดรวมตรง');
-  }
-  await page.selectOption('#vMonth', '2026-11');
-  check((await csvRows('tHeat')).some(r => r === '"เดือน","พฤศจิกายน 2569"'), 'ไฟล์ส่งออกระบุเดือนที่เลือก');
-  await page.screenshot({ path: path.join(shots, 'perf-month.png'), fullPage: true });
+  const enabled = () => page.locator('.mbtn:not([disabled])').allTextContents();
+  const footNums = async () => (await page.locator('#sec-perf table.heat tfoot td').allTextContents()).map(v => Number(v.replace(/[^\d]/g, '') || 0));
+  const wantFor = key => served.dates.map((d, i) => d.startsWith(key) ? i : -1).filter(i => i >= 0).map(i => sum(src.map(u => u.d[i] - u.dc[i])));
+  check(await page.locator('.f-range').isHidden() && (await page.locator('#vYear option').allTextContents()).join('|') === '2570|2569', 'เลือกปี พ.ศ. ได้ ใหม่สุดอยู่บน');
+  check((await enabled()).join('|') === 'ม.ค.|ทั้งปี' && await page.locator('.mbtn').count() === 13 && (await page.locator('.mbtn[aria-pressed="true"]').textContent()) === 'ม.ค.', 'เปิดมาที่เดือนล่าสุด เดือนที่ไม่มีข้อมูลกดไม่ได้');
+  await page.selectOption('#vYear', '2026');
+  check((await enabled()).join('|') === 'ธ.ค.|ทั้งปี', 'เปลี่ยนปีแล้วปุ่มเดือนตามข้อมูลของปีนั้น');
+  let yWant = wantFor('2026-12'), f = await footNums();
+  check(f.length === yWant.length + 2 && f[0] === sum(yWant) && f.slice(1, -1).join() === yWant.join(), 'ธ.ค. 2569: แสดงเฉพาะ ' + yWant.length + ' วันของเดือนนั้น ยอดรวมตรง');
+  await page.click('.mbtn:has-text("ทั้งปี")');
+  f = await footNums();
+  check(f.length === 14 && f[0] === sum(yWant) && f[12] === sum(yWant) && f[13] === sum(yWant) && sum(f.slice(1, 12)) === 0 && await page.locator('#sec-perf table.heat thead th.d').count() === 12, 'ทั้งปี 2569: 12 คอลัมน์รายเดือน ยอดรวมตรง');
+  check((await page.locator('#sec-perf table.heat tfoot td').nth(1).textContent()) === '–', 'ทั้งปี: เดือนที่ไม่มีข้อมูลแสดง – ไม่ใช่ 0');
+  await page.screenshot({ path: path.join(shots, 'perf-year.png') });
+  check((await csvRows('tHeat')).some(r => r === '"ปี","2569"'), 'ไฟล์ส่งออกระบุปีที่เลือก');
+  await page.selectOption('#vYear', '2027');
+  f = await footNums();
+  check(f.length === 14 && f[1] === sum(wantFor('2027-01')), 'เปลี่ยนปีขณะดูทั้งปี ยังดูทั้งปีต่อ');
+  await page.click('.mbtn:has-text("ม.ค.")');
+  check((await footNums()).length === wantFor('2027-01').length + 2, 'กดเดือนกลับเป็นรายวัน');
+  await page.screenshot({ path: path.join(shots, 'perf-month.png') });
   await go('monitor');
   check(await page.locator('.f-range').isVisible(), 'แท็บอื่นยังเลือกช่วงวันที่ได้');
   served = ds;
