@@ -965,7 +965,7 @@
     $('exportAllBtn').addEventListener('click', function () { if (DS && tabState !== undefined) exportAll(); });
     $('printBtn').addEventListener('click', function () { window.print(); });
     $('refreshBtn').addEventListener('click', load);
-    setInterval(autoRefresh, 120000);
+    setInterval(autoRefresh, 60000);
     document.addEventListener('visibilitychange', autoRefresh);
     var content = $('content');
     content.addEventListener('click', function (ev) {
