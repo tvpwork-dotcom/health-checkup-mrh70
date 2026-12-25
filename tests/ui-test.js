@@ -463,6 +463,25 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await page.waitForSelector('#sec-monitor, #sec-perf');
   check((await navIds()).length === 9 && await page.locator('#exportAllBtn').isVisible(), 'เปิดแท็บคืนระหว่างเปิดหน้าอยู่: หน้าโหลดใหม่เอง ครบ 9 แท็บ');
   gate = null; await page.evaluate(() => localStorage.clear()); await page.goto(base); await page.waitForSelector('#sec-monitor, #sec-perf');
+  // เวลาอัปเดตเปลี่ยนตามข้อมูลกลางเอง ไม่ต้องกดโหลดใหม่
+  const clocked = await ctx.newPage(); clocked.on('pageerror', e => errors.push(e.message));
+  await clocked.clock.install(); await clocked.goto(base + '#compare'); await clocked.waitForSelector('#sec-compare');
+  const upd = () => clocked.textContent('#metaBox');
+  const oldMeta = await upd();
+  await clocked.evaluate(() => { window.__same = true; });
+  served = { ...ds, batch_id: 'B-NEW', fetched_at: '2026-12-23T08:30:00.000Z', published_at: '2026-12-23T15:31:00+07:00' };
+  await clocked.clock.runFor('02:05');
+  await clocked.waitForFunction(() => document.querySelector('#metaBox').textContent.includes('15:31'), null, { timeout: 8000 }).catch(() => {});
+  check(!oldMeta.includes('15:31') && (await upd()).includes('23 ธันวาคม 2569 15:31 น.') && await clocked.locator('#sec-compare').count() === 1 && await clocked.evaluate(() => window.__same === true), 'ข้อมูลกลางเปลี่ยน: "อัปเดตล่าสุด" เปลี่ยนเองใน 2 นาที อยู่แท็บเดิม ไม่โหลดหน้าใหม่');
+  check(await clocked.evaluate(() => window.DATA.updatedAt.includes('15:31')), 'ข้อมูลกลางเปลี่ยน: เวลาในไฟล์ส่งออกเปลี่ยนตาม');
+  served = ds; // ชุดเก่ากว่า (เช่นแหล่งสำรองยังไม่ทัน) ต้องไม่ทับ
+  await clocked.clock.runFor('02:05'); await clocked.waitForTimeout(500);
+  check((await upd()).includes('15:31'), 'ได้ชุดที่เก่ากว่ากลับมา: ไม่ทับข้อมูลใหม่');
+  served = { ...ds, batch_id: 'B-NEW2', published_at: '2026-12-23T16:45:00+07:00' };
+  await clocked.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await clocked.waitForFunction(() => document.querySelector('#metaBox').textContent.includes('16:45'), null, { timeout: 8000 }).catch(() => {});
+  check((await upd()).includes('16:45'), 'กลับมาเปิดแท็บ: ตรวจข้อมูลกลางทันที');
+  served = ds; await clocked.close(); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('#sec-monitor, #sec-perf');
   primaryDown = true;
   await page.click('#refreshBtn'); await page.waitForTimeout(800);
   check((await page.textContent('#dataState')).includes('สำเร็จ'), 'แหล่งข้อมูลหลักล่ม ใช้แหล่งสำรองได้');

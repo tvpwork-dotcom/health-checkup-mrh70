@@ -899,7 +899,7 @@
   }
   function start(ds, cached) {
     var keep = S && DS ? { from: DS.dates[S.i0], to: S.i1 === DS.dates.length - 1 ? null : DS.dates[S.i1], all: S.i0 === 0, status: S.status } : null;
-    DS = ds; MD = D.model(ds); S = defaults();
+    DS = ds; MD = D.model(ds); S = defaults(); stale = !!cached;
     if (keep) { S.status = keep.status; if (!keep.all && ds.dates.indexOf(keep.from) >= 0) S.i0 = ds.dates.indexOf(keep.from); if (keep.to && ds.dates.indexOf(keep.to) >= S.i0) S.i1 = ds.dates.indexOf(keep.to); }
     $('dataState').textContent = cached ? 'แสดงข้อมูลชุดที่เก็บไว้ในเครื่อง' : 'โหลดข้อมูลสำเร็จ';
     var b = [];
@@ -915,11 +915,24 @@
       .then(function (ds) { var v = C.validate(ds); if (!v.ok) throw new Error(v.errors.join('; ')); return ds; })
       .catch(function (err) { if (i + 1 < urls.length) return fetchFirst(urls, i + 1); throw err; });
   }
+  function keepLastGood(ds) { try { localStorage.setItem('hc2570-msr-last-good', JSON.stringify(ds)); } catch (e) { /* ปิด storage */ } }
+  var stale = false; // กำลังแสดงชุดที่เก็บไว้ในเครื่อง
+  /** ดูข้อมูลกลางเป็นระยะ ถ้าชุดใหม่กว่าจึงวาดใหม่ เวลาอัปเดตล่าสุดเปลี่ยนเองโดยไม่ต้องกดโหลดใหม่ (โหลดไม่ได้ = คงหน้าเดิม) */
+  function autoRefresh() {
+    if (!DS || document.hidden) return;
+    fetchFirst(CFG.dataUrls, 0).then(function (ds) {
+      var at = function (d) { return Date.parse(d.published_at || d.fetched_at) || 0; };
+      var key = function (d) { return [d.batch_id, d.published_at, d.fetched_at].join('|'); };
+      // แหล่งสำรองอาจช้ากว่า จึงไม่เอาชุดที่เก่ากว่ามาทับ
+      if (!stale && (key(ds) === key(DS) || at(ds) < at(DS))) return;
+      keepLastGood(ds); start(ds, false);
+    }).catch(function () { /* รอรอบถัดไป */ });
+  }
   function load() {
     $('dataState').textContent = 'กำลังโหลดข้อมูล…';
     fetchFirst(CFG.dataUrls, 0)
       .then(function (ds) {
-        try { localStorage.setItem('hc2570-msr-last-good', JSON.stringify(ds)); } catch (e) { /* ปิด storage */ }
+        keepLastGood(ds);
         start(ds, false);
       })
       .catch(function (err) {
@@ -952,6 +965,8 @@
     $('exportAllBtn').addEventListener('click', function () { if (DS && tabState !== undefined) exportAll(); });
     $('printBtn').addEventListener('click', function () { window.print(); });
     $('refreshBtn').addEventListener('click', load);
+    setInterval(autoRefresh, 120000);
+    document.addEventListener('visibilitychange', autoRefresh);
     var content = $('content');
     content.addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-x],[data-sort],[data-unit],[data-png],[data-op],[data-pg],[data-ym],[data-infopng],[data-logpng]');
