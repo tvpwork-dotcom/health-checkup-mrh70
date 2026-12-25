@@ -39,18 +39,54 @@
 @container (max-width:560px){.ig-head h2 span{font-size:1.3rem}.ig-top,.ig-ages{gap:8px}.ig-table{font-size:.72rem}.ig-table th,.ig-table td{padding:5px 3px}.ig-table thead th{white-space:normal;line-height:1.35}.ig-table tbody th{white-space:normal;overflow-wrap:anywhere}.ig-table tbody th i{display:none}.ig-table tfoot th,.ig-table tfoot td{font-size:.78rem}}
 @media (max-width:560px){.ig{padding:8px}}
 @media print{.ig-head,.ig-table th,.ig-table td,.ig-bar>span,.ig-box,.ig-age{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-/* เฉพาะรูปที่บันทึก (16:9) */
-.ig.ig-export{border:0;border-radius:0;padding:28px}
-.ig-export .ig-body{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);gap:22px;margin-top:16px}
-.ig-export .ig-body.split{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+/* เฉพาะรูปที่บันทึก (16:9): ออกแบบบนผืน 1760x990 ขึ้นไป ตัวอักษรใหญ่ อ่านได้จากสไลด์และมือถือ */
+.ig.ig-export{border:0;border-radius:0;padding:22px 26px 16px;display:flex;flex-direction:column;background:#F0FAFD}
+.ig-export .ig-head{padding:14px 20px 14px;border-radius:18px}
+.ig-export .ig-net{font-size:24px}
+.ig-export .ig-head h2{margin:2px 0 8px;font-size:30px;line-height:1.45}
+.ig-export .ig-head h2 span{font-size:46px}
+.ig-export .ig-date{font-size:24px;padding:4px 30px}
+.ig-export .ig-body{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:20px;margin-top:14px}
+.ig-export .ig-body.split{grid-template-columns:minmax(0,2fr) minmax(0,5fr)}
 .ig-export .ig-col{display:flex;flex-direction:column;min-width:0}
-.ig-export .ig-top{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.ig-export .ig-top{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;gap:12px}
 .ig-export .ig-sex{grid-column:1 / -1}
-.ig-export .ig-age{flex:1 1 40%;min-width:0;max-width:calc(50% - 6px)}
-.ig-export .ig-col>.ig-title{margin:16px 0 10px}
+.ig-export .ig-box{padding:8px 10px;gap:12px;border-radius:18px}
+.ig-export .ig-box>i{display:none}
+.ig-export .ig-box h4{font-size:24px}
+.ig-export .ig-num{line-height:1.15}
+.ig-export .ig-num b{font-size:72px;font-weight:800}
+.ig-export small{font-size:20px}
+.ig-export .ig-note{font-size:18px;line-height:1.35;color:#475569}
+.ig-export .ig-day .ig-note{color:#9A3412}
+.ig-export .ig-pair{gap:48px}
+.ig-export .ig-pair p{margin:0;column-gap:8px}
+.ig-export .ig-pair i{font-size:50px}
+.ig-export .ig-pair span{font-size:20px}
+.ig-export .ig-pair b{font-size:46px;font-weight:800;line-height:1.2}
+.ig-export .ig-col>.ig-title{margin:10px 0 8px;font-size:25px;font-weight:800}
 .ig-export .ig-col:last-child>.ig-title{margin-top:0}
+.ig-export .ig-ages{flex:1;gap:10px;align-content:stretch}
+.ig-export .ig-age{flex:1 1 40%;min-width:0;max-width:calc(50% - 5px);padding:6px 12px;gap:10px}
+.ig-export .ig-age>i{width:46px;height:46px;flex:0 0 46px;font-size:23px}
+.ig-export .ig-age p{margin:0 0 4px;font-size:22px;line-height:1.3}
+.ig-export .ig-age p b{font-size:34px;font-weight:800}
+.ig-export .ig-age p small{font-size:17px}
+.ig-export .ig-bar{height:11px}
 .ig-export .ig-tables{display:flex;gap:14px;align-items:flex-start;flex:1}
 .ig-export .ig-scroll{flex:1;min-width:0;overflow:visible}
 .ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-scroll{align-self:stretch}
 .ig-export .ig-tables:not(:has(.ig-scroll+.ig-scroll)) .ig-table{height:100%}
-.ig-export .ig-stamp{margin-top:12px;text-align:center;font-weight:700;color:#1E3A8A;font-size:.95rem}
+.ig-export .ig-table{font-size:23px;border:1px solid #CBD5E1}
+.ig-export .ig-table th,.ig-export .ig-table td{padding:4px 8px;line-height:1.35}
+.ig-export .ig-table thead th{font-size:19px;line-height:1.3;white-space:normal;padding:8px 6px}
+.ig-export .ig-table tbody th i{width:28px}
+.ig-export .ig-table td.strong{font-size:26px}
+.ig-export .ig-table tfoot th,.ig-export .ig-table tfoot td{font-size:26px}
+.ig-export .ig-body.split .ig-table{font-size:18px}
+.ig-export .ig-body.split .ig-table thead th{font-size:15px}
+.ig-export .ig-body.split .ig-table td.strong,.ig-export .ig-body.split .ig-table tfoot th,.ig-export .ig-body.split .ig-table tfoot td{font-size:19px}
+.ig-export .ig-refs{margin-top:12px;padding:6px 18px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:30px;font-size:19px;line-height:1.55}
+.ig-export .ig-refs h4{font-size:21px;margin:0}
+.ig-export .ig-stamp{margin-top:8px;text-align:center;font-weight:800;color:#1E3A8A;font-size:21px}
+.ig-export .ig-foot{margin-top:2px;font-size:17px;line-height:1.5}

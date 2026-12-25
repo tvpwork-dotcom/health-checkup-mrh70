@@ -160,7 +160,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
   // อินโฟกราฟิกสรุปบนสุดของแท็บภาพรวม
   await go('monitor');
-  const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:21 น.';
+  const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
   const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
   const csvInfo = await csvRows('tInfo');
   check(csvInfo.slice(-3).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
@@ -471,13 +471,13 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await clocked.evaluate(() => { window.__same = true; });
   served = { ...ds, batch_id: 'B-NEW', fetched_at: '2026-12-23T08:30:00.000Z', published_at: '2026-12-23T15:31:00+07:00' };
   await clocked.clock.runFor('01:05');
-  await clocked.waitForFunction(() => document.querySelector('#metaBox').textContent.includes('15:31'), null, { timeout: 8000 }).catch(() => {});
-  check(!oldMeta.includes('15:31') && (await upd()).includes('23 ธันวาคม 2569 15:31 น.') && await clocked.locator('#sec-compare').count() === 1 && await clocked.evaluate(() => window.__same === true), 'ข้อมูลกลางเปลี่ยน: "อัปเดตล่าสุด" เปลี่ยนเองตามรอบตรวจ อยู่แท็บเดิม ไม่โหลดหน้าใหม่');
-  check(await clocked.evaluate(() => window.DATA.updatedAt.includes('15:31')), 'ข้อมูลกลางเปลี่ยน: เวลาในไฟล์ส่งออกเปลี่ยนตาม');
+  await clocked.waitForFunction(() => document.querySelector('#metaBox').textContent.includes('15:30'), null, { timeout: 8000 }).catch(() => {});
+  check(!oldMeta.includes('15:30') && (await upd()).includes('23 ธันวาคม 2569 15:30 น.') && await clocked.locator('#sec-compare').count() === 1 && await clocked.evaluate(() => window.__same === true), 'ข้อมูลกลางเปลี่ยน: "อัปเดตล่าสุด" เปลี่ยนเองตามรอบตรวจ อยู่แท็บเดิม ไม่โหลดหน้าใหม่');
+  check(await clocked.evaluate(() => window.DATA.updatedAt.includes('15:30')), 'ข้อมูลกลางเปลี่ยน: เวลาในไฟล์ส่งออกเปลี่ยนตาม');
   served = ds; // ชุดเก่ากว่า (เช่นแหล่งสำรองยังไม่ทัน) ต้องไม่ทับ
   await clocked.clock.runFor('01:05'); await clocked.waitForTimeout(500);
-  check((await upd()).includes('15:31'), 'ได้ชุดที่เก่ากว่ากลับมา: ไม่ทับข้อมูลใหม่');
-  served = { ...ds, batch_id: 'B-NEW2', published_at: '2026-12-23T16:45:00+07:00' };
+  check((await upd()).includes('15:30'), 'ได้ชุดที่เก่ากว่ากลับมา: ไม่ทับข้อมูลใหม่');
+  served = { ...ds, batch_id: 'B-NEW2', fetched_at: '2026-12-23T09:45:00.000Z', published_at: '2026-12-23T16:46:00+07:00' };
   await clocked.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await clocked.waitForFunction(() => document.querySelector('#metaBox').textContent.includes('16:45'), null, { timeout: 8000 }).catch(() => {});
   check((await upd()).includes('16:45'), 'กลับมาเปิดแท็บ: ตรวจข้อมูลกลางทันที');

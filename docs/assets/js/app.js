@@ -811,7 +811,7 @@
     run.then(done, function () { done(); alert('สร้างรูปไม่สำเร็จ'); });
   }
   /** เวลาอัปเดตของข้อมูลชุดที่แสดง (ไม่ใช่เวลาที่กดส่งออก) ติดไปกับทุกการส่งออก */
-  function updatedAt() { return D.dateTimeFull(DS.published_at || DS.fetched_at); }
+  function updatedAt() { return D.dateTimeFull(DS.fetched_at || DS.published_at); } // เวลาที่ดึงข้อมูล ให้ตรงกับ "ณ เวลา"
   /** ต่อท้ายข้อมูลส่งออกด้วยเวลาอัปเดตล่าสุดและแหล่งข้อมูล (รูปแบบกลางใน table-png.js) */
   function stamped(aoa) { return window.TablePNG.withStamp(aoa); }
   function save(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -892,7 +892,7 @@
   }
   function header() {
     var v = C.validate(DS), src = MD.units.filter(function (u) { return u.in_source; }).length;
-    var rows = [['ข้อมูล ณ วันที่', DS.partial_date ? asAt() : D.dateFull(DS.end)], ['อัปเดตล่าสุด', D.dateTimeFull(DS.published_at || DS.fetched_at)], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
+    var rows = [['ข้อมูล ณ วันที่', DS.partial_date ? asAt() : D.dateFull(DS.end)], ['อัปเดตล่าสุด', updatedAt()], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
     window.DATA = { updatedAt: updatedAt() }; // table-png.js อ่านเวลาอัปเดตจากที่นี่
     $('metaBox').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
     $('footBatch').textContent = DS.batch_id || '–';

@@ -75,18 +75,26 @@
     el.insertBefore(div('ig-body' + (tables.length > 1 ? ' split' : ''), [left, right]), el.querySelector('.ig-head').nextSibling);
     el.classList.add('ig-export');
     if (window.exportStamp) { var s = doc.createElement('div'); s.className = 'ig-stamp'; s.textContent = window.exportStamp(); el.insertBefore(s, el.querySelector('.ig-foot')); }
-    var w = 1600;
+    fit(el);
+  }
+  /** กว้างเท่าที่เนื้อหาพอดีสัดส่วน 16:9 (ยิ่งแคบตัวอักษรยิ่งใหญ่) แล้วยืดความสูงให้เต็มกรอบ */
+  function fit(el) {
+    var MIN_W = 1760, w = MIN_W;
+    el.style.width = w + 'px';
     for (var i = 0; i < 8; i++) {
+      var over = 0; // ตารางกว้างเกินช่อง
+      Array.prototype.forEach.call(el.querySelectorAll('.ig-scroll'), function (box) { over = Math.max(over, box.querySelector('table').offsetWidth - box.clientWidth); });
+      var next = Math.max(MIN_W, Math.ceil(el.offsetHeight * 16 / 9), over > 1 ? w + over * 2 : 0);
+      if (next <= w + 3) break;
+      w = next;
       el.style.width = w + 'px';
-      var next = Math.max(1400, Math.round(el.offsetHeight * 16 / 9));
-      if (Math.abs(next - w) < 4) break;
-      w = Math.round((w + next) / 2);
     }
+    el.style.minHeight = Math.round(w * 9 / 16) + 'px';
   }
   function savePng(id, filename) {
     var el = document.getElementById(id);
     if (!el || !window.html2canvas) { alert('โหลดส่วนส่งออกภาพไม่ได้'); return; }
-    var width = 1600;
+    var width = 1760;
     window.html2canvas(el, {
       scale: 2, backgroundColor: null, windowWidth: 2600, windowHeight: 1600,
       onclone: function (doc, copy) { landscape(doc, copy); width = copy.offsetWidth; }
