@@ -894,7 +894,7 @@
   function header() {
     var v = C.validate(DS), src = MD.units.filter(function (u) { return u.in_source; }).length;
     var rows = [['ข้อมูล ณ วันที่', DS.partial_date ? asAt() : D.dateFull(DS.end)], ['อัปเดตล่าสุด', updatedAt()], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
-    window.DATA = { updatedAt: updatedAt() }; // table-png.js อ่านเวลาอัปเดตจากที่นี่
+    window.DATA = { updatedAt: updatedAt(), updatedIso: DS.fetched_at || DS.published_at }; // table-png.js อ่านเวลาอัปเดตจากที่นี่
     $('metaBox').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
   }
   function start(ds, cached) {

@@ -162,7 +162,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   await go('monitor');
   const cond = await page.locator('.condbox li').allTextContents();
   check(cond.length === 4 && cond[0].includes('11.30 น.') && cond[1].includes('2FA') && cond[3] === 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569' && await page.locator('.condbox').isVisible(), 'กล่องเงื่อนไขมุมขวาบนครบ 4 ข้อ');
-  const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
+  const stamp = 'อัปเดตล่าสุด ณ วันพุธที่ 23 ธันวาคม 2569 เวลา 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
   const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
   const csvInfo = await csvRows('tInfo');
   check(csvInfo.slice(-5).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');

@@ -18,6 +18,8 @@
   var FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   /** 'อัปเดตล่าสุด 24 ธันวาคม 2569 20:57 น.' จากค่าที่หน้าเว็บแสดง ไม่มีข้อมูล = N/A */
   function stamp() {
+    var iso = window.DATA && window.DATA.updatedIso; // มีเวลาดิบ: เขียนแบบเดียวกับหัวรายงาน (มีชื่อวัน)
+    if (iso && window.HCInfographic) return 'อัปเดตล่าสุด ' + window.HCInfographic.asOf(iso).replace(/^อัปเดตล่าสุด /, '');
     var at = (window.DATA && window.DATA.updatedAt) || text(document.querySelector('#meta b')) || 'N/A';
     SHORT.forEach(function (m, i) { at = String(at).replace(' ' + m + ' ', ' ' + FULL[i] + ' '); });
     return 'อัปเดตล่าสุด ' + at;
