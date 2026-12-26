@@ -422,14 +422,14 @@
       rows: rows.map(function (r, i) { return [String(i + 1), r.u.name].concat(vals(r.x)); }).concat([['', 'ยอดรวม'].concat(vals(t))]) };
     var body = window.HCInfographic.render({
       network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', title: 'รายงานความก้าวหน้า', subtitle: 'ลงทะเบียนตรวจสุขภาพ', highlight: 'ของขวัญปีใหม่',
-      lead: [window.EXPORT_SOURCES[1], window.EXPORT_SOURCES[0]],
+      lead: window.EXPORT_LEAD,
       asOf: window.HCInfographic.asOf(at),
       cum: { label: 'ยอดสะสมทั้งหมด', value: t.cum, note: 'ก่อนหักยกเลิก ' + n0(base.total) + ' · ยกเลิก ' + n0(base.cancelled) },
       day: { label: dayName, value: t.day, note: D.dateFull(DS.end) + (DS.partial_date === DS.end && clock ? ' ณ เวลา ' + clock : '') },
       sex: { male: t.male, female: t.female, other: t.other },
       ages: ages,
       table: { title: 'ข้อมูลแยกตามสถานบริการ (สะสม ' + D.dateShort(DS.dates[0]) + ' – ' + D.dateShort(DS.end) + ')', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
-      refs: window.EXPORT_SOURCES.slice(2), // ยอดจริงและแหล่งผลงานอยู่ใต้หัวเรื่องแล้ว ไม่พิมพ์ซ้ำด้านล่าง
+      refs: window.EXPORT_SOURCES,
       foot: []
     });
     var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
@@ -504,7 +504,7 @@
     var kp = keyPoints();
     var txt = [kp.reg, kp.unit, kp.age, kp.trend];
     h += '<div class="op-stage"><div class="onepage ' + (view.layout === 'p169' ? '' : view.layout) + '" id="onepage">' +
-      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดตล่าสุด ' + esc(updatedAt()) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>ข้อมูลล่าสุด ' + esc(asAt()) : '') + '</div></div>' +
+      '<div class="op-h"><div><b>Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง</b><br>สรุปผู้บริหาร · ' + esc(measureText()) + ' · ฐานเปรียบเทียบ: อำเภอแม่สะเรียง<br>' + window.EXPORT_LEAD.map(esc).join(' · ') + '</div><div>ข้อมูล ' + esc(rangeText()) + '<br>อัปเดตล่าสุด ' + esc(updatedAt()) + (DS.partial_date && S.i1 === DS.dates.length - 1 ? '<br>ข้อมูลล่าสุด ' + esc(asAt()) : '') + '</div></div>' +
       '<div class="op-kpis">' +
       k(TRI[0], n0(mine.total), triLine(prov.total, 'total')) +
       k(TRI[1], n0(mine.active), triLine(prov.active, 'active')) +
