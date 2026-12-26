@@ -132,5 +132,7 @@ details.data .table-wrap{max-height:300px;overflow:auto}
 .pager button:disabled{opacity:.45;cursor:default}
 .onepage .op-card{position:relative}
 .onepage .op-png{position:absolute;top:5px;right:6px;padding:0 8px;font-size:.66rem;line-height:1.6;min-height:0}
-.onepage .op-f{font-size:.66rem;line-height:1.35;text-align:right}.onepage .op-f>span:first-child{text-align:left}
+.onepage{gap:8px;padding-bottom:8px}.onepage .op-f{display:block;font-size:.63rem;line-height:1.22;text-align:center;color:#475569} /* ท้ายรูปแบบเดียวกับรูปรายวัน */
+table.op-table{line-height:1.17}
+.onepage .op-card ul{line-height:1.45;font-size:.77rem}
 .btn[hidden]{display:none}

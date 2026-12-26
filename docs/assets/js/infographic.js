@@ -11,7 +11,7 @@
  *   o.ages      [{ label, value }]  7 กลุ่มตามลำดับอายุ
  *   o.table     { title, columns: ['ชื่อคอลัมน์ตัวเลข', ...], nameColumn, rows: [{ name, hospital, cells: [n, ...] }], total: [n, ...] }
  *               cells จะเป็นตัวเลขหรือข้อความที่จัดรูปแล้ว (เช่น '45.2%')
- *   o.refs      [บรรทัดอ้างอิงแหล่งข้อมูล, ...] แสดงใต้หัวข้อ "อ้างอิง" และติดไปในรูปที่บันทึก
+ *   o.refs      [บรรทัดอ้างอิงแหล่งข้อมูล, ...] แสดงเป็นบรรทัดแรกของส่วนท้าย (จัดกลางแบบเดียวกับรูปปฏิทินรายวัน)
  *   o.foot      [บรรทัดหมายเหตุ, ...]
  * HCInfographic.savePng(id, filename)  ต้องมี html2canvas; ได้รูป PNG 3840x2160 (16:9) จัดหน้าใหม่เฉพาะในรูป
  */
@@ -53,8 +53,7 @@
       '</div>' +
       '<h3 class="ig-title">ช่วงอายุผู้ลงทะเบียนตรวจสุขภาพ</h3><div class="ig-ages">' + ages + '</div>' +
       '<h3 class="ig-title">' + esc(t.title) + '</h3>' + table +
-      (o.refs && o.refs.length ? '<div class="ig-refs"><h4>อ้างอิง</h4>' + o.refs.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' : '') +
-      '<footer class="ig-foot">' + (o.foot || []).map(esc).join('<br>') + '</footer></div>';
+      '<footer class="ig-foot">' + (o.refs || []).concat(o.foot || []).map(esc).join('<br>') + '</footer></div>';
   }
   var OUT_W = 3840, OUT_H = 2160; // รูปที่บันทึกเป็น 16:9 เสมอ
   /** จัดสำเนาเป็นแนวนอนสองคอลัมน์ แล้วหาความกว้างที่ได้สัดส่วนใกล้ 16:9 (หน้าเว็บจริงไม่เปลี่ยน) */
@@ -74,8 +73,15 @@
     var right = div('ig-col', [titles[1], div('ig-tables', tables)]);
     el.insertBefore(div('ig-body' + (tables.length > 1 ? ' split' : ''), [left, right]), el.querySelector('.ig-head').nextSibling);
     el.classList.add('ig-export');
-    if (window.exportStamp) { var s = doc.createElement('div'); s.className = 'ig-stamp'; s.textContent = window.exportStamp(); el.insertBefore(s, el.querySelector('.ig-foot')); }
+    stampAndCredit(doc, el);
     fit(el);
+  }
+  /** เหมือนรูปตาราง/ปฏิทินรายวัน: อัปเดตล่าสุดอยู่ที่หัวรูป และท้ายรูปลงท้ายด้วยเครดิต (เฉพาะในรูป) */
+  function stampAndCredit(doc, el) {
+    var line = function (t, cls) { var d = doc.createElement('div'); d.textContent = t; if (cls) d.className = cls; return d; };
+    if (window.exportStamp) el.querySelector('.ig-head').appendChild(line(window.exportStamp(), 'ig-stamp'));
+    var foot = el.querySelector('.ig-foot'), credit = window.SITE && window.SITE.credit;
+    if (credit && foot.textContent.indexOf(credit) < 0) foot.appendChild(line(credit));
   }
   /** กว้างเท่าที่เนื้อหาพอดีสัดส่วน 16:9 (ยิ่งแคบตัวอักษรยิ่งใหญ่) แล้วยืดความสูงให้เต็มกรอบ */
   function fit(el) {
