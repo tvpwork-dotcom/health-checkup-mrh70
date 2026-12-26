@@ -4,6 +4,7 @@
  *   o.id        id ของกรอบ (ใช้ตอนบันทึกรูป) ค่าเริ่มต้น 'igShot'
  *   o.network   บรรทัดหน่วยงาน
  *   o.title, o.subtitle, o.highlight   หัวเรื่อง (highlight เป็นคำสีเหลืองท้าย subtitle)
+ *   o.lead      [บรรทัดใต้หัวเรื่องในหัวรูป เหนือวันเวลา, ...] (ไม่ใส่ก็ได้)
  *   o.asOf      ข้อความวันเวลาของข้อมูล (ใช้ HCInfographic.asOf(isoDateTime))
  *   o.cum       { label, value, note }
  *   o.day       { label, value, note }
@@ -47,7 +48,7 @@
       t.rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><th scope="row">' + (r.hospital === undefined ? '' : icon(r.hospital ? 'fa-hospital' : 'fa-house-medical') + ' ') + esc(r.name) + '</th>' + cells(r.cells) + '</tr>'; }).join('') +
       '</tbody><tfoot><tr><th colspan="2">ยอดรวม</th>' + cells(t.total) + '</tr></tfoot></table></div>';
     return '<div class="ig" id="' + esc(o.id || 'igShot') + '">' +
-      '<header class="ig-head"><p class="ig-net">' + esc(o.network) + '</p><h2>' + esc(o.title) + '<span>' + esc(o.subtitle) + (o.highlight ? ' <em>' + esc(o.highlight) + '</em>' : '') + '</span></h2><p class="ig-date">' + esc(o.asOf) + '</p></header>' +
+      '<header class="ig-head"><p class="ig-net">' + esc(o.network) + '</p><h2>' + esc(o.title) + '<span>' + esc(o.subtitle) + (o.highlight ? ' <em>' + esc(o.highlight) + '</em>' : '') + '</span></h2>' + (o.lead && o.lead.length ? '<p class="ig-lead">' + o.lead.map(esc).join('<br>') + '</p>' : '') + '<p class="ig-date">' + esc(o.asOf) + '</p></header>' +
       '<div class="ig-top">' + box('ig-cum', 'fa-clipboard-check', o.cum) + box('ig-day', 'fa-calendar-day', o.day) +
         '<div class="ig-box ig-sex"><div><h4>จำแนกตามเพศ</h4><div class="ig-pair"><p class="m">' + icon('fa-person') + '<span>ชาย</span>' + person(o.sex.male) + '</p><p class="f">' + icon('fa-person-dress') + '<span>หญิง</span>' + person(o.sex.female) + '</p></div>' + note(o.sex.other > 0 ? 'ไม่ระบุเพศ ' + num(o.sex.other) + ' คน' : '') + '</div></div>' +
       '</div>' +

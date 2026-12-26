@@ -182,7 +182,8 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check(await page.locator('.ig-table tbody tr').count() === msr.length && (await page.locator('.ig-table tbody tr:has-text("น้ำดิบ") td').allTextContents()).slice(1).every(v => v === 'N/A'), 'ตารางครบ ' + msr.length + ' แห่ง หน่วยไม่มีข้อมูลเป็น N/A');
   check((await igNums('.ig-table tfoot td'))[0] === act('total', 'cancelled'), 'แถวยอดรวมของตารางตรง');
   const bottom = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'].join('|');
-  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom, 'ท้ายอินโฟกราฟิกมี 4 บรรทัดตามที่กำหนด');
+  check((await page.locator('#igShot .ig-lead').innerHTML()) === bottom.split('|').slice(0, 2).reverse().join('<br>'), 'ใต้หัวอินโฟกราฟิกมียอดจริงและแหล่งข้อมูลผลงาน');
+  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom.split('|').slice(2).join('|'), 'ท้ายอินโฟกราฟิกเหลือแหล่งข้อมูลประชากรและเครดิต ไม่ซ้ำกับหัว');
   check((await page.locator('.footer > div').allTextContents()).join('|') === bottom, 'ท้ายหน้าเว็บมี 4 บรรทัดตามที่กำหนด');
   const info = await csvRows('tInfo');
   check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
