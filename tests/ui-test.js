@@ -160,8 +160,10 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const csvRows = async id => fs.readFileSync(await dl('[data-x="csv:' + id + '"]', 'CSV ' + id)).toString('utf8').split('\r\n');
   // อินโฟกราฟิกสรุปบนสุดของแท็บภาพรวม
   await go('monitor');
+  const cond = await page.locator('.condbox li').allTextContents();
+  check(cond.length === 4 && cond[0].includes('11.30 น.') && cond[1].includes('2FA') && cond[3] === 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569' && await page.locator('.condbox').isVisible(), 'กล่องเงื่อนไขมุมขวาบนครบ 4 ข้อ');
   const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
-  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569'];
   const csvInfo = await csvRows('tInfo');
   check(csvInfo.slice(-3).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
   const X = require('xlsx'); const infoWb = X.readFile(await dl('[data-x="xlsx:tInfo"]', 'Excel สรุป'));
@@ -179,7 +181,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await igNums('.ig-age b')).join() === ageWant.join() && ageWant.length === 7, 'ช่วงอายุครบ 7 กลุ่มและตรงกับข้อมูล');
   check(await page.locator('.ig-table tbody tr').count() === msr.length && (await page.locator('.ig-table tbody tr:has-text("น้ำดิบ") td').allTextContents()).slice(1).every(v => v === 'N/A'), 'ตารางครบ ' + msr.length + ' แห่ง หน่วยไม่มีข้อมูลเป็น N/A');
   check((await igNums('.ig-table tfoot td'))[0] === act('total', 'cancelled'), 'แถวยอดรวมของตารางตรง');
-  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').slice(0, 2).join('|')) === 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข|แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569', 'อ้างอิงมีแหล่งข้อมูลสองบรรทัดชุดใหม่');
+  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').slice(0, 2).join('|')) === 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข|แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'อ้างอิงมีแหล่งข้อมูลสองบรรทัดชุดใหม่');
   const info = await csvRows('tInfo');
   check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
   await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);

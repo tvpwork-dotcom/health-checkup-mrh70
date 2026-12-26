@@ -136,3 +136,7 @@ details.data .table-wrap{max-height:300px;overflow:auto}
 table.op-table{line-height:1.17}
 .onepage .op-card ul{line-height:1.45;font-size:.77rem}
 .btn[hidden]{display:none}
+/* กล่องเงื่อนไขมุมขวาบน ต่อจากกล่องข้อมูล (แบบเดียวกับเว็บจังหวัด) */
+.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}
+.metabox.condbox{line-height:1.45;font-size:.74rem;padding:4px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}
+@media(max-width:760px){.header-side{flex:none;width:100%}}

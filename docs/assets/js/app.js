@@ -428,7 +428,7 @@
       sex: { male: t.male, female: t.female, other: t.other },
       ages: ages,
       table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
-      refs: ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'],
+      refs: window.EXPORT_SOURCES,
       foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง']
     });
     var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
@@ -519,7 +519,7 @@
       mini('หน่วยบริการ 6 อันดับแรก', 'oU', { horizontal: true, labels: top.map(function (x) { return x.u.name; }), datasets: [{ label: 'คน', data: top.map(function (x) { return x.m.value; }), color: COLOR.base }] }) +
       (age[0] ? mini('สัดส่วนกลุ่มอายุ (%)', 'oA', { unit: '%', labels: C.AGES, datasets: sets3(function (i) { return C.AGES.map(function (_, a) { return age[i] ? age[i].share[a] : null; }); }) }) : '<div class="op-card"><h4>สัดส่วนกลุ่มอายุ</h4><p class="method">ต้นทางไม่มีข้อมูลอายุแยกรายวัน จึงแสดงเฉพาะทั้งช่วงข้อมูล</p></div>') +
       '<div class="op-card"><h4>ประเด็นสำคัญ</h4><ul>' + txt.map(function (x) { return '<li><b>' + esc(x[0]) + '</b> ' + esc(x[1]) + '</li>'; }).join('') + '</ul></div></div>' +
-      '<div class="op-f"><div>แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข</div><div>แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569</div><div>เฉลี่ยต่ออำเภอ: จังหวัด ÷ ' + n0(MD.provDistricts) + ', เขต ÷ ' + n0(MD.regionDistricts) + '</div><div>พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div></div></div></div>';
+      '<div class="op-f">' + window.EXPORT_SOURCES.map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') + '<div>เฉลี่ยต่ออำเภอ: จังหวัด ÷ ' + n0(MD.provDistricts) + ', เขต ÷ ' + n0(MD.regionDistricts) + '</div><div>พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div></div></div></div>';
     var names = { tTriple: 'สรุป 3 ยอด อำเภอและจังหวัด', oD: '7 อำเภอในจังหวัดแม่ฮ่องสอน', oT: 'ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', oU: 'หน่วยบริการ 6 อันดับแรก', oA: 'สัดส่วนกลุ่มอายุ (%)' };
     var block = function (id, title, cols, rows, shut) { var out = '<h4 class="data-h">' + esc(title) + '</h4>' + dataBlock(id, cols, rows, shut); tables[id].title = title; return out; };
     var cmpRows = D.indicators(MD, f).map(function (x) { return [x.label, x.unit, x.base, x.prov.v, x.reg.v]; });
