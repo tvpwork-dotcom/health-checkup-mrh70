@@ -427,9 +427,9 @@
       day: { label: dayName, value: t.day, note: D.dateFull(DS.end) + (DS.partial_date === DS.end && clock ? ' ณ เวลา ' + clock : '') },
       sex: { male: t.male, female: t.female, other: t.other },
       ages: ages,
-      table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
+      table: { title: 'ข้อมูลแยกตามสถานบริการ (สะสม ' + D.dateShort(DS.dates[0]) + ' – ' + D.dateShort(DS.end) + ')', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: vals(r.x) }; }), total: vals(t) },
       refs: window.EXPORT_SOURCES,
-      foot: ['ตัวเลขทั้งหมดคือยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · เพศและช่วงอายุใช้ฐานเดียวกัน · N/A = ไม่มีข้อมูลในต้นทาง']
+      foot: []
     });
     var ageRows = ages.map(function (g) { return ['อายุ', g.label, g.value]; }).concat([['เพศ', 'ชาย', t.male], ['เพศ', 'หญิง', t.female]], t.other > 0 ? [['เพศ', 'ไม่ระบุ', t.other]] : []);
     var ageData = dataBlock('tInfoAge', [T('ประเภท'), T('กลุ่ม'), N('ลงทะเบียนจริง (คน)')], ageRows, true);
@@ -512,14 +512,14 @@
       k('อันดับในจังหวัด', (me && me.rank ? me.rank : 'N/A') + ' <small>/ ' + ranks.length + '</small>', 'เรียงตามจำนวน') +
       k('หน่วยมีลงทะเบียนใน 7 วัน', of('active').length + ' <small>/ ' + units.length + '</small>', 'จังหวัด ' + p1(r.active7.prov.v)) +
       '</div><div class="op-grid">' +
-      '<div class="op-card"><h4>เทียบค่าเฉลี่ยต่ออำเภอ</h4><table class="op-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="op-card"><h4>เทียบค่าเฉลี่ยต่ออำเภอ <small>จังหวัด ÷ ' + n0(MD.provDistricts) + ', เขต ÷ ' + n0(MD.regionDistricts) + '</small></h4><table class="op-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
       mini('7 อำเภอ: จริง + ยกเลิก = ก่อนหัก', 'oD', { horizontal: true, stacked: true, x: 'อำเภอ', labels: ranks.map(function (x) { return x.e.district; }), datasets: [{ label: TRI[1], data: ranks.map(function (x) { return C.metrics(x.e, DS, f).active; }), color: '#10B981' }, { label: TRI[2], data: ranks.map(function (x) { return C.metrics(x.e, DS, f).cancelled; }), color: '#EF4444' }],
         tableSets: ['total', 'active', 'cancelled'].map(function (key, i) { return { label: TRI[i], data: ranks.map(function (x) { return C.metrics(x.e, DS, f)[key]; }) }; }) }) +
       mini('ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', 'oT', { type: 'line', labels: t.labels, datasets: t.datasets }) +
       mini('หน่วยบริการ 6 อันดับแรก', 'oU', { horizontal: true, labels: top.map(function (x) { return x.u.name; }), datasets: [{ label: 'คน', data: top.map(function (x) { return x.m.value; }), color: COLOR.base }] }) +
       (age[0] ? mini('สัดส่วนกลุ่มอายุ (%)', 'oA', { unit: '%', labels: C.AGES, datasets: sets3(function (i) { return C.AGES.map(function (_, a) { return age[i] ? age[i].share[a] : null; }); }) }) : '<div class="op-card"><h4>สัดส่วนกลุ่มอายุ</h4><p class="method">ต้นทางไม่มีข้อมูลอายุแยกรายวัน จึงแสดงเฉพาะทั้งช่วงข้อมูล</p></div>') +
       '<div class="op-card"><h4>ประเด็นสำคัญ</h4><ul>' + txt.map(function (x) { return '<li><b>' + esc(x[0]) + '</b> ' + esc(x[1]) + '</li>'; }).join('') + '</ul></div></div>' +
-      '<div class="op-f">' + window.EXPORT_SOURCES.map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') + '<div>เฉลี่ยต่ออำเภอ: จังหวัด ÷ ' + n0(MD.provDistricts) + ', เขต ÷ ' + n0(MD.regionDistricts) + '</div><div>พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div></div></div></div>';
+      '<div class="op-f">' + window.EXPORT_SOURCES.map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') + '</div></div></div>';
     var names = { tTriple: 'สรุป 3 ยอด อำเภอและจังหวัด', oD: '7 อำเภอในจังหวัดแม่ฮ่องสอน', oT: 'ยอดสะสมเทียบค่าเฉลี่ยต่ออำเภอ', oU: 'หน่วยบริการ 6 อันดับแรก', oA: 'สัดส่วนกลุ่มอายุ (%)' };
     var block = function (id, title, cols, rows, shut) { var out = '<h4 class="data-h">' + esc(title) + '</h4>' + dataBlock(id, cols, rows, shut); tables[id].title = title; return out; };
     var cmpRows = D.indicators(MD, f).map(function (x) { return [x.label, x.unit, x.base, x.prov.v, x.reg.v]; });
@@ -895,7 +895,6 @@
     var rows = [['ข้อมูล ณ วันที่', DS.partial_date ? asAt() : D.dateFull(DS.end)], ['อัปเดตล่าสุด', updatedAt()], current === 'perf' ? [isYear(period()) ? 'ปีที่เลือก' : 'เดือนที่เลือก', isYear(period()) ? String(beYear(period())) : monthText(period())] : ['ช่วงวันที่ที่เลือก', D.dateShort(DS.dates[S.i0]) + ' – ' + D.dateShort(DS.dates[S.i1])], ['ความสมบูรณ์ข้อมูล', (v.ok ? 'ผ่านการตรวจ' : 'พบข้อผิดพลาด') + ' · ' + src + '/' + MD.units.length + ' หน่วยในอำเภอ']];
     window.DATA = { updatedAt: updatedAt() }; // table-png.js อ่านเวลาอัปเดตจากที่นี่
     $('metaBox').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
-    $('footBatch').textContent = DS.batch_id || '–';
   }
   function start(ds, cached) {
     var keep = S && DS ? { from: DS.dates[S.i0], to: S.i1 === DS.dates.length - 1 ? null : DS.dates[S.i1], all: S.i0 === 0, status: S.status } : null;

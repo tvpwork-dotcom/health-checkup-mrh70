@@ -163,11 +163,11 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const cond = await page.locator('.condbox li').allTextContents();
   check(cond.length === 4 && cond[0].includes('11.30 น.') && cond[1].includes('2FA') && cond[3] === 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569' && await page.locator('.condbox').isVisible(), 'กล่องเงื่อนไขมุมขวาบนครบ 4 ข้อ');
   const stamp = 'อัปเดตล่าสุด 23 ธันวาคม 2569 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
-  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569'];
+  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
   const csvInfo = await csvRows('tInfo');
-  check(csvInfo.slice(-3).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(csvInfo.slice(-5).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
   const X = require('xlsx'); const infoWb = X.readFile(await dl('[data-x="xlsx:tInfo"]', 'Excel สรุป'));
-  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(-3).map(r => r[0]).join('|') === tail.join('|'), 'Excel ท้ายชีตมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(-5).map(r => r[0]).join('|') === tail.join('|'), 'Excel ท้ายชีตมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
   await page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } }); });
   await page.click('[data-x="copy:tInfo"]');
   check((await page.evaluate(() => window.__copied)).endsWith(tail.join('\n')), 'คัดลอกท้ายข้อความมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
@@ -181,7 +181,9 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await igNums('.ig-age b')).join() === ageWant.join() && ageWant.length === 7, 'ช่วงอายุครบ 7 กลุ่มและตรงกับข้อมูล');
   check(await page.locator('.ig-table tbody tr').count() === msr.length && (await page.locator('.ig-table tbody tr:has-text("น้ำดิบ") td').allTextContents()).slice(1).every(v => v === 'N/A'), 'ตารางครบ ' + msr.length + ' แห่ง หน่วยไม่มีข้อมูลเป็น N/A');
   check((await igNums('.ig-table tfoot td'))[0] === act('total', 'cancelled'), 'แถวยอดรวมของตารางตรง');
-  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').slice(0, 2).join('|')) === 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข|แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'อ้างอิงมีแหล่งข้อมูลสองบรรทัดชุดใหม่');
+  const bottom = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'].join('|');
+  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom, 'ท้ายอินโฟกราฟิกมี 4 บรรทัดตามที่กำหนด');
+  check((await page.locator('.footer > div').allTextContents()).join('|') === bottom, 'ท้ายหน้าเว็บมี 4 บรรทัดตามที่กำหนด');
   const info = await csvRows('tInfo');
   check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
   await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);

@@ -140,3 +140,4 @@ table.op-table{line-height:1.17}
 .header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}
 .metabox.condbox{line-height:1.45;font-size:.74rem;padding:4px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}
 @media(max-width:760px){.header-side{flex:none;width:100%}}
+.footer div{line-height:1.7}.op-card h4 small{font-weight:500;font-size:.72em;color:var(--text-muted)}
