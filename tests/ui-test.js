@@ -163,11 +163,14 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const cond = await page.locator('.condbox li').allTextContents();
   check(cond.length === 4 && cond[0].includes('11.30 น.') && cond[1].includes('2FA') && cond[3] === 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569' && await page.locator('.condbox').isVisible(), 'กล่องเงื่อนไขมุมขวาบนครบ 4 ข้อ');
   const stamp = 'อัปเดตล่าสุด ณ วันพุธที่ 23 ธันวาคม 2569 เวลา 09:20 น.'; // เวลาที่ดึงข้อมูล ตรงกับ "ณ เวลา"
-  const tail = [stamp, 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
+  const headRows = ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข'];
+  const tail = [stamp, 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
   const csvInfo = await csvRows('tInfo');
-  check(csvInfo.slice(-5).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(csvInfo.slice(-3).join('|') === tail.map(x => '"' + x + '"').join('|'), 'CSV ท้ายไฟล์มีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(csvInfo.slice(0, 2).join('|').replace(/^\uFEFF/, '') === headRows.map(x => '"' + x + '"').join('|') && csvInfo.filter(r => r.includes('Doctor Assist')).length === 1, 'CSV แถวบนมียอดจริงและแหล่งข้อมูลผลงาน ไม่ซ้ำท้ายไฟล์');
   const X = require('xlsx'); const infoWb = X.readFile(await dl('[data-x="xlsx:tInfo"]', 'Excel สรุป'));
-  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(-5).map(r => r[0]).join('|') === tail.join('|'), 'Excel ท้ายชีตมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(-3).map(r => r[0]).join('|') === tail.join('|'), 'Excel ท้ายชีตมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
+  check(X.utils.sheet_to_json(infoWb.Sheets[infoWb.SheetNames[0]], { header: 1 }).slice(0, 2).map(r => r[0]).join('|') === headRows.join('|'), 'Excel แถวบนมียอดจริงและแหล่งข้อมูลผลงาน');
   await page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } }); });
   await page.click('[data-x="copy:tInfo"]');
   check((await page.evaluate(() => window.__copied)).endsWith(tail.join('\n')), 'คัดลอกท้ายข้อความมีเวลาอัปเดตล่าสุดและแหล่งข้อมูล');
@@ -185,7 +188,7 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   const bottom = ['แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'].join('|');
   check((await page.locator('#igShot .ig-lead').innerHTML()) === lead.join('<br>'), 'ใต้หัวอินโฟกราฟิกมียอดจริงและแหล่งข้อมูลผลงาน');
   check((await page.locator('.header-lead > div').allTextContents()).join('|') === lead.join('|'), 'หัวหน้าเว็บมียอดจริงและแหล่งข้อมูลผลงาน');
-  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom.split('|').slice(2).join('|'), 'ท้ายอินโฟกราฟิกเหลือแหล่งข้อมูลประชากรและเครดิต ไม่ซ้ำกับหัว');
+  check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom, 'ท้ายอินโฟกราฟิกเหลือแหล่งข้อมูลประชากรและเครดิต ไม่ซ้ำกับหัว');
   check((await page.locator('.footer > div').allTextContents()).join('|') === bottom, 'ท้ายหน้าเว็บเหลือแหล่งข้อมูลประชากรและเครดิต');
   check((await page.locator('#igShot .ig-date').textContent()).startsWith('อัปเดตล่าสุด ณ วัน'), 'แถบวันเวลาของอินโฟกราฟิกขึ้นต้น อัปเดตล่าสุด ณ วัน');
   const info = await csvRows('tInfo');

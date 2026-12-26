@@ -7,8 +7,8 @@
  *   เรียกเองได้: TablePNG.save(tableElement, ชื่อไฟล์ไม่มีนามสกุล)
  *
  * ทุกการส่งออกมีข้อความ "อัปเดตล่าสุด 24 ธันวาคม 2569 20:57 น." (เวลาของข้อมูลชุดล่าสุดจาก DATA.updatedAt ไม่ใช่เวลาที่กด)
- * ท้ายรูปและท้ายไฟล์ส่งออกมีเฉพาะบรรทัดใน SOURCES (เว็บอื่นเปลี่ยนได้ด้วย window.EXPORT_SOURCES) คำอธิบายการ์ดและหมายเหตุอยู่ที่หัวรูป
- *   PNG ตาราง: หัวรูป · Excel ที่เรียก xlsx(aoa,name): แถวท้าย · พิมพ์/PDF: บนสุดของเนื้อหา  (สามอย่างนี้อัตโนมัติ)
+ * หัวรูปมีบรรทัดยอดจริงและแหล่งผลงาน ท้ายรูปและท้ายไฟล์มีบรรทัดที่เหลือใน SOURCES (เว็บอื่นเปลี่ยนได้ด้วย window.EXPORT_SOURCES) คำอธิบายการ์ดและหมายเหตุอยู่ที่หัวรูป
+ *   PNG ตาราง: หัวรูป · Excel ที่เรียก xlsx(aoa,name): บรรทัดหัวอยู่แถวบน เวลาและแหล่งที่เหลืออยู่แถวท้าย · พิมพ์/PDF: บนสุดของเนื้อหา  (สามอย่างนี้อัตโนมัติ)
  *   PNG อินโฟกราฟิก: infographic.js เรียก exportStamp() ให้ · CSV และคัดลอก: ครอบข้อมูลด้วย TablePNG.withStamp(aoa) เอง
  */
 (function () {
@@ -26,8 +26,12 @@
   }
   var SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)',
     'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
+  /* บรรทัดที่อยู่หัวรูป (เปลี่ยนได้ด้วย window.EXPORT_LEAD) ท้ายรูปจึงไม่พิมพ์ซ้ำ Excel/CSV/คัดลอกวางไว้แถวบนของไฟล์ */
+  function lead() { return window.EXPORT_LEAD || SOURCES.slice(0, 2).reverse(); }
+  function footLines() { return sources().filter(function (s) { return lead().indexOf(s) < 0; }); }
   function sources() { return window.EXPORT_SOURCES || SOURCES; }
-  function withStamp(aoa) { return aoa.concat([[], [stamp()]], sources().map(function (s) { return [s]; })); }
+  function rowsOf(list) { return list.map(function (s) { return [s]; }); }
+  function withStamp(aoa) { return rowsOf(lead()).concat([[]], aoa, [[], [stamp()]], rowsOf(footLines())); }
 
   var CSS = '.tp-print{display:none}@media print{.tp-print{display:block;text-align:right;font-weight:700;margin:0 0 8px}}' +
     '.tp-sheet table th,.tp-sheet table td{position:static!important}' +
@@ -75,6 +79,7 @@
     head.appendChild(make('h2', '', info.title + (pages > 1 ? ' (' + page + '/' + pages + ')' : '')));
     head.appendChild(make('p', '', info.site));
     if (info.info) head.appendChild(make('p', '', info.info));
+    lead().forEach(function (l) { head.appendChild(make('p', 'tp-lead', l)); });
     head.appendChild(make('p', 'tp-stamp', stamp()));
     if (info.notes.length) head.appendChild(make('p', 'tp-note', info.notes.join(' · ')));
     el.appendChild(head);
@@ -91,7 +96,7 @@
     }
     body.appendChild(cols); el.appendChild(body);
     var foot = make('div', 'tp-foot');
-    sources().forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    footLines().forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(foot);
     return el;
   }
@@ -168,9 +173,10 @@
     head.appendChild(make('h2', '', info.title));
     head.appendChild(make('p', '', info.site));
     if (info.info) head.appendChild(make('p', '', info.info));
+    lead().forEach(function (l) { head.appendChild(make('p', 'tp-lead', l)); });
     head.appendChild(make('p', 'tp-stamp', stamp()));
     if (info.notes.length) head.appendChild(make('p', 'tp-note', info.notes.join(' · ')));
-    sources().forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    footLines().forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(head); el.appendChild(body); el.appendChild(foot);
     el.style.width = w + 'px';
     document.body.appendChild(el);
