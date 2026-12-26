@@ -185,14 +185,17 @@ const check = (ok, name) => { ok ? pass++ : fail++; console.log((ok ? 'ผ่า
   check((await page.locator('#igShot .ig-lead').innerHTML()) === bottom.split('|').slice(0, 2).reverse().join('<br>'), 'ใต้หัวอินโฟกราฟิกมียอดจริงและแหล่งข้อมูลผลงาน');
   check(await page.locator('#igShot .ig-foot').innerHTML().then(h => h.split('<br>').join('|')) === bottom.split('|').slice(2).join('|'), 'ท้ายอินโฟกราฟิกเหลือแหล่งข้อมูลประชากรและเครดิต ไม่ซ้ำกับหัว');
   check((await page.locator('.footer > div').allTextContents()).join('|') === bottom, 'ท้ายหน้าเว็บมี 4 บรรทัดตามที่กำหนด');
+  check((await page.locator('#igShot .ig-date').textContent()).startsWith('อัปเดตล่าสุด ณ วัน'), 'แถบวันเวลาของอินโฟกราฟิกขึ้นต้น อัปเดตล่าสุด ณ วัน');
   const info = await csvRows('tInfo');
   check(info.some(r => r.startsWith('"","ยอดรวม","' + act('total', 'cancelled') + '"')), 'ส่งออกตารางสรุปได้');
   await pick('fStart', ds.dates[0]); await pick('fEnd', ds.dates[2]);
   check((await igNums('.ig-num b'))[0] === act('total', 'cancelled'), 'อินโฟกราฟิกไม่เปลี่ยนตามตัวกรองช่วงวันที่');
   await page.click('#resetBtn');
+  await page.evaluate(() => { const real = window.html2canvas; window.html2canvas = (el, o) => real(el, Object.assign({}, o, { onclone: (doc, copy) => { o.onclone(doc, copy); window.__head = copy.querySelector('.ig-head').textContent; window.html2canvas = real; } })); });
   const png1 = fs.readFileSync(await dl('[data-infopng]', 'บันทึกอินโฟกราฟิกเป็นรูปภาพ'));
   check(png1.readUInt32BE(16) === 3840 && png1.readUInt32BE(20) === 2160, 'รูปอินโฟกราฟิก 3840×2160 (16:9) ได้ ' + png1.readUInt32BE(16) + '×' + png1.readUInt32BE(20));
   fs.writeFileSync(path.join(shots, 'info-export.png'), png1);
+  check((await page.evaluate(() => window.__head)).split('อัปเดตล่าสุด').length === 2, 'รูปส่งออกมีคำ อัปเดตล่าสุด แถวเดียว ไม่ซ้ำ');
   check(await page.locator('#igShot.ig-export, #igShot .ig-body').count() === 0, 'บันทึกรูปแล้วอินโฟกราฟิกบนหน้าเว็บคงเดิม');
   await (await page.$('#igShot')).screenshot({ path: path.join(shots, 'info.png') });
   await page.setViewportSize({ width: 390, height: 800 });

@@ -26,12 +26,12 @@
   function num(v) { return v === null || v === undefined || v !== v ? 'N/A' : typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : esc(v); }
   function person(v) { return '<b>' + num(v) + '</b><small>คน</small>'; }
   function icon(cls) { return '<i class="fa-solid ' + cls + '" aria-hidden="true"></i>'; }
-  /** 'ณ วันพุธที่ 23 ธันวาคม 2569 เวลา 15:00 น.' (เวลาไทย) */
+  /** 'อัปเดตล่าสุด ณ วันพุธที่ 23 ธันวาคม 2569 เวลา 15:00 น.' (เวลาไทย) */
   function asOf(at) {
     var t = at ? new Date(at).getTime() : NaN;
     if (!isFinite(t)) return 'ไม่ทราบเวลาของข้อมูล';
     var d = new Date(t + 7 * 3600000), s = d.toISOString();
-    return 'ณ วัน' + DAYS[d.getUTCDay()] + 'ที่ ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + (d.getUTCFullYear() + 543) + ' เวลา ' + s.slice(11, 16) + ' น.';
+    return 'อัปเดตล่าสุด ณ วัน' + DAYS[d.getUTCDay()] + 'ที่ ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + (d.getUTCFullYear() + 543) + ' เวลา ' + s.slice(11, 16) + ' น.';
   }
 
   function render(o) {
@@ -74,15 +74,14 @@
     var right = div('ig-col', [titles[1], div('ig-tables', tables)]);
     el.insertBefore(div('ig-body' + (tables.length > 1 ? ' split' : ''), [left, right]), el.querySelector('.ig-head').nextSibling);
     el.classList.add('ig-export');
-    stampAndCredit(doc, el);
+    addCredit(doc, el);
     fit(el);
   }
-  /** เหมือนรูปตาราง/ปฏิทินรายวัน: อัปเดตล่าสุดอยู่ที่หัวรูป และท้ายรูปลงท้ายด้วยเครดิต (เฉพาะในรูป) */
-  function stampAndCredit(doc, el) {
-    var line = function (t, cls) { var d = doc.createElement('div'); d.textContent = t; if (cls) d.className = cls; return d; };
-    if (window.exportStamp) el.querySelector('.ig-head').appendChild(line(window.exportStamp(), 'ig-stamp'));
+  /** ท้ายรูปลงท้ายด้วยเครดิต (เฉพาะในรูป) เวลาอัปเดตอยู่ที่หัวรูปแล้ว (asOf) ไม่เติมแถวซ้ำ */
+  function addCredit(doc, el) {
     var foot = el.querySelector('.ig-foot'), credit = window.SITE && window.SITE.credit;
-    if (credit && foot.textContent.indexOf(credit) < 0) foot.appendChild(line(credit));
+    if (!credit || foot.textContent.indexOf(credit) >= 0) return;
+    var d = doc.createElement('div'); d.textContent = credit; foot.appendChild(d);
   }
   /** กว้างเท่าที่เนื้อหาพอดีสัดส่วน 16:9 (ยิ่งแคบตัวอักษรยิ่งใหญ่) แล้วยืดความสูงให้เต็มกรอบ */
   function fit(el) {
