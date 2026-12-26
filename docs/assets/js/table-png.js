@@ -7,7 +7,7 @@
  *   เรียกเองได้: TablePNG.save(tableElement, ชื่อไฟล์ไม่มีนามสกุล)
  *
  * ทุกการส่งออกมีข้อความ "อัปเดตล่าสุด 24 ธันวาคม 2569 20:57 น." (เวลาของข้อมูลชุดล่าสุดจาก DATA.updatedAt ไม่ใช่เวลาที่กด)
- * พร้อมแหล่งข้อมูลสองบรรทัด (SOURCES; เว็บอื่นเปลี่ยนได้ด้วย window.EXPORT_SOURCES)
+ * ท้ายรูปและท้ายไฟล์ส่งออกมีเฉพาะบรรทัดใน SOURCES (เว็บอื่นเปลี่ยนได้ด้วย window.EXPORT_SOURCES) คำอธิบายการ์ดและหมายเหตุอยู่ที่หัวรูป
  *   PNG ตาราง: หัวรูป · Excel ที่เรียก xlsx(aoa,name): แถวท้าย · พิมพ์/PDF: บนสุดของเนื้อหา  (สามอย่างนี้อัตโนมัติ)
  *   PNG อินโฟกราฟิก: infographic.js เรียก exportStamp() ให้ · CSV และคัดลอก: ครอบข้อมูลด้วย TablePNG.withStamp(aoa) เอง
  */
@@ -22,7 +22,8 @@
     SHORT.forEach(function (m, i) { at = String(at).replace(' ' + m + ' ', ' ' + FULL[i] + ' '); });
     return 'อัปเดตล่าสุด ' + at;
   }
-  var SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+  var SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)',
+    'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
   function sources() { return window.EXPORT_SOURCES || SOURCES; }
   function withStamp(aoa) { return aoa.concat([[], [stamp()]], sources().map(function (s) { return [s]; })); }
 
@@ -32,7 +33,7 @@
     '.tp-sheet .na{background:#F1F5F9!important}' +
     '.tp-sheet{position:absolute;left:-100000px;top:0;box-sizing:border-box;padding:' + PAD + 'px;background:#fff;color:#0F172A;display:flex;flex-direction:column;font-family:"Noto Sans Thai",sans-serif}' +
     '.tp-head{border-radius:12px;padding:12px 18px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#1E3A8A,#2563EB 45%,#0F766E)}' +
-    '.tp-head h2{margin:0;font-size:22px;line-height:1.5;color:#fff}.tp-head p{margin:0;font-size:14px;line-height:1.6}' +
+    '.tp-head h2{margin:0;font-size:22px;line-height:1.5;color:#fff}.tp-head p{margin:0;font-size:14px;line-height:1.6}.tp-head p.tp-note{font-size:11px;opacity:.9}' +
     '.tp-sheet .heat-legend{margin-bottom:10px}' +
     '.tp-body{flex:1;display:flex;flex-direction:column;justify-content:center}' +
     '.tp-cols{display:flex;gap:' + GAP + 'px;align-items:flex-start;justify-content:center}' +
@@ -62,7 +63,7 @@
       site: site.title || document.title,
       info: [text(content.querySelector('.range-note'))].concat(picked).filter(Boolean).join(' · '),
       legend: card && table.classList.contains('heat') ? card.querySelector('.heat-legend') : null,
-      foot: subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text), [site.credit || '']).filter(Boolean)
+      notes: subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text)).filter(Boolean)
     };
   }
 
@@ -73,6 +74,7 @@
     head.appendChild(make('p', '', info.site));
     if (info.info) head.appendChild(make('p', '', info.info));
     head.appendChild(make('p', 'tp-stamp', stamp()));
+    if (info.notes.length) head.appendChild(make('p', 'tp-note', info.notes.join(' · ')));
     el.appendChild(head);
     if (info.legend) el.appendChild(info.legend.cloneNode(true));
     var body = make('div', 'tp-body'), cols = make('div', 'tp-cols'), per = Math.ceil(rows.length / n) || 1;
@@ -87,7 +89,7 @@
     }
     body.appendChild(cols); el.appendChild(body);
     var foot = make('div', 'tp-foot');
-    sources().concat(info.foot).forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    sources().forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(foot);
     return el;
   }
@@ -165,7 +167,8 @@
     head.appendChild(make('p', '', info.site));
     if (info.info) head.appendChild(make('p', '', info.info));
     head.appendChild(make('p', 'tp-stamp', stamp()));
-    sources().concat(info.foot).forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    if (info.notes.length) head.appendChild(make('p', 'tp-note', info.notes.join(' · ')));
+    sources().forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(head); el.appendChild(body); el.appendChild(foot);
     el.style.width = w + 'px';
     document.body.appendChild(el);
